@@ -9,6 +9,15 @@ import { safeJsonLd } from '@/lib/safe-json-ld'
 import { ArrowRight } from 'lucide-react'
 import type { Metadata } from 'next'
 
+// Cache this page and refresh it at most once an hour (ISR) instead of
+// rendering it on every request. The daily scrape cron also refreshes it.
+export const revalidate = 3600
+
+// Render each page on its first visit, then serve it from cache.
+export async function generateStaticParams() {
+  return []
+}
+
 interface PageProps {
   params: Promise<{ slug: string }>
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { runScraper, closeExpiredOpportunities, markClosingSoon } from '@/lib/scraper'
 import { fetchGrantsGov } from '@/lib/scraper/grants-gov'
 import { rotateFeaturedOpportunities } from '@/lib/scraper/rotate-featured'
@@ -54,6 +55,10 @@ async function handleScrape(request: Request) {
     // 6. Validate application links — remove dead/stale opportunities
     console.log('[Cron] Validating opportunity links...')
     const linkResults = await validateOpportunityLinks()
+
+    // 7. Refresh cached pages so new/closed opportunities show up right away
+    revalidateTag('opportunities')
+    revalidatePath('/', 'layout')
 
     const duration = ((Date.now() - startTime) / 1000).toFixed(1)
 

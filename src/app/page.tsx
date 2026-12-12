@@ -15,6 +15,10 @@ import { getHomepageData } from '@/lib/data'
 import { FOCUS_AREAS } from '@/lib/constants'
 import { safeJsonLd } from '@/lib/safe-json-ld'
 
+// Cache this page and refresh it at most once an hour (ISR) instead of
+// rendering it on every request. The daily scrape cron also refreshes it.
+export const revalidate = 3600
+
 const websiteJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',

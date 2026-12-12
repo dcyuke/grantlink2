@@ -1,10 +1,11 @@
 import type { OpportunityListItem, OpportunityDetail, FocusArea, FunderDetail, FunderType } from '@/types/opportunity'
-import { createClient } from '@/lib/supabase/server'
+import { unstable_cache } from 'next/cache'
+import { createPublicClient } from '@/lib/supabase/public'
 
 // This module provides data access functions powered by Supabase.
 
 export async function getFocusAreas(): Promise<FocusArea[]> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const { data, error } = await supabase
     .from('focus_areas')
     .select('id, slug, name, parent_id, icon, sort_order')
@@ -18,7 +19,7 @@ export async function getFocusAreas(): Promise<FocusArea[]> {
 }
 
 export async function getFunders(): Promise<FunderDetail[]> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const { data, error } = await supabase
     .from('funders')
     .select('id, slug, name, funder_type, description, website_url, logo_url, headquarters, country_code, total_giving, assets, ein, contact_email')
@@ -36,7 +37,7 @@ export async function getFunderBySlug(slug: string): Promise<{
   funder: FunderDetail
   opportunities: OpportunityListItem[]
 } | null> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .from('funders')
@@ -55,7 +56,7 @@ export async function getFunderBySlug(slug: string): Promise<{
 }
 
 export async function getAllFunderSlugs(): Promise<string[]> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const { data } = await supabase
     .from('funders')
     .select('slug')
@@ -63,9 +64,27 @@ export async function getAllFunderSlugs(): Promise<string[]> {
   return (data ?? []).map((f) => f.slug)
 }
 
-// Helper: fetch all opportunities with funder + focus area joins and map to OpportunityListItem
+// Helper: fetch all opportunities with funder + focus area joins and map to OpportunityListItem.
+// Cached for an hour so search and funder pages don't reload and re-map every
+// opportunity on each request. The daily scrape cron is what changes this data.
+const fetchAllOpportunityListItemsCached = unstable_cache(
+  fetchAllOpportunityListItemsUncached,
+  ['all-opportunity-list-items'],
+  { revalidate: 3600, tags: ['opportunities'] }
+)
+
 async function fetchAllOpportunityListItems(): Promise<OpportunityListItem[]> {
-  const supabase = await createClient()
+  try {
+    return await fetchAllOpportunityListItemsCached()
+  } catch (error) {
+    // Errors are thrown (not returned as []) so an empty result is never cached.
+    console.error('fetchAllOpportunityListItems error:', error)
+    return []
+  }
+}
+
+async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListItem[]> {
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .from('opportunities')
@@ -81,10 +100,7 @@ async function fetchAllOpportunityListItems(): Promise<OpportunityListItem[]> {
     `)
     .eq('is_verified', true)
 
-  if (error) {
-    console.error('fetchAllOpportunityListItems error:', error)
-    return []
-  }
+  if (error) throw error
 
   return (data ?? []).map((row: Record<string, unknown>) => {
     const funder = row.funders as Record<string, unknown> | null
@@ -319,7 +335,7 @@ export async function searchOpportunities(filters: SearchFilters): Promise<{
 }
 
 export async function getOpportunityBySlug(slug: string): Promise<OpportunityDetail | null> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .from('opportunities')
@@ -403,7 +419,7 @@ export async function getOpportunityBySlug(slug: string): Promise<OpportunityDet
 }
 
 export async function getOpportunityStats() {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const [opps, fundrs, fas] = await Promise.all([
     supabase.from('opportunities').select('id', { count: 'exact', head: true }).eq('is_verified', true),
@@ -444,7 +460,7 @@ function formatFundingTotal(cents: number): string {
 }
 
 export async function getHomepageData(): Promise<HomepageData> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   // Fetch opportunity items + funder data in parallel
   const [allItems, fundersResult, topFundersResult, lastUpdatedResult] = await Promise.all([
