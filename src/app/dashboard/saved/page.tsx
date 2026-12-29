@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { OpportunityCard } from '@/components/opportunity/opportunity-card'
+import { ReminderToggle } from '@/components/opportunity/reminder-toggle'
+import { decodeEntities, isOpenForApplications } from '@/lib/utils'
 import { Bookmark, Search, ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Metadata } from 'next'
@@ -54,7 +56,7 @@ export default async function SavedGrantsPage() {
       return {
         id: opp.id as string,
         slug: opp.slug as string,
-        title: opp.title as string,
+        title: decodeEntities(opp.title as string),
         summary: opp.summary as string | null,
         opportunity_type: opp.opportunity_type as OpportunityListItem['opportunity_type'],
         status: opp.status as OpportunityListItem['status'],
@@ -84,6 +86,10 @@ export default async function SavedGrantsPage() {
     })
     .filter(Boolean) as OpportunityListItem[]
 
+  const remindersOn = new Set(
+    (savedRows ?? []).filter((row) => row.remind_before_deadline).map((row) => row.opportunity_id)
+  )
+
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="mb-6 flex items-center gap-3">
@@ -101,7 +107,12 @@ export default async function SavedGrantsPage() {
       {opportunities.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {opportunities.map((opp) => (
-            <OpportunityCard key={opp.id} opportunity={opp} />
+            <div key={opp.id} className="space-y-2">
+              <OpportunityCard opportunity={opp} />
+              {opp.deadline_date && isOpenForApplications(opp) && (
+                <ReminderToggle opportunityId={opp.id} initialEnabled={remindersOn.has(opp.id)} />
+              )}
+            </div>
           ))}
         </div>
       ) : (

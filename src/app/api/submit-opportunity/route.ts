@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
+import { sendEmail } from '@/lib/email'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { submissionSchema } from '@/types/submission'
 import { slugify, escapeHtml } from '@/lib/utils'
@@ -146,7 +147,7 @@ export async function POST(request: Request) {
         const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://grantlink.org'
         const reviewUrl = `${siteUrl}/admin/review?token=${adminSecret}`
 
-        await resend.emails.send({
+        await sendEmail(resend, {
           from: 'GrantLink <hello@grantlink.org>',
           to: ['grantlinkfeedback@gmail.com'],
           subject: `New Submission: ${data.title} from ${data.funder_name}`,

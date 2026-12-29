@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { FOCUS_AREAS } from '@/lib/constants'
+import { sendEmail } from '@/lib/email'
 import { isMedicalResearchGrant } from '@/lib/relevance'
 import { decodeEntities, escapeHtml } from '@/lib/utils'
 
@@ -120,7 +121,7 @@ async function handleDigest(request: Request) {
       const html = buildDigestEmail(relevantOpps, sub)
 
       try {
-        await resend.emails.send({
+        await sendEmail(resend, {
           from: 'GrantLink <hello@grantlink.org>',
           to: [sub.email],
           subject: `${relevantOpps.length} New Grant${relevantOpps.length === 1 ? '' : 's'} This Week | GrantLink`,
@@ -128,7 +129,7 @@ async function handleDigest(request: Request) {
         })
         emailsSent++
       } catch (err) {
-        console.error(`[Weekly Digest] Failed to send to ${sub.email}:`, err)
+        console.error(`[Weekly Digest] Failed to send to subscriber ${sub.id}:`, err)
         emailsFailed++
       }
     }
@@ -136,7 +137,7 @@ async function handleDigest(request: Request) {
     const duration = ((Date.now() - startTime) / 1000).toFixed(1)
 
     const response = {
-      success: true,
+      success: emailsFailed === 0,
       duration: `${duration}s`,
       new_opportunities: newOpps.length,
       subscribers: subscribers.length,
@@ -145,7 +146,7 @@ async function handleDigest(request: Request) {
     }
 
     console.log('[Weekly Digest] Complete:', JSON.stringify(response))
-    return NextResponse.json(response)
+    return NextResponse.json(response, { status: emailsFailed > 0 ? 500 : 200 })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     console.error('[Weekly Digest] Fatal error:', message)

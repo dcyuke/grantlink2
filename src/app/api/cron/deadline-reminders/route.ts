@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { sendEmail } from '@/lib/email'
+import { decodeEntities, escapeHtml, isOpenForApplications } from '@/lib/utils'
 
 /**
  * Deadline reminder cron: sends email alerts to users who have
@@ -42,7 +44,7 @@ async function handleReminders(request: Request) {
       .select(`
         user_id, reminder_days,
         opportunities (
-          id, slug, title, deadline_date, deadline_display, amount_display,
+          id, slug, title, status, deadline_type, deadline_date, deadline_display, amount_display,
           funders ( name )
         )
       `)
@@ -57,11 +59,20 @@ async function handleReminders(request: Request) {
       return NextResponse.json({ success: true, reminders_sent: 0 })
     }
 
-    // Get user emails
-    const { data: { users } } = await supabase.auth.admin.listUsers()
-    const userEmailMap = new Map(users?.map((u) => [u.id, u.email]) ?? [])
+    // Looked up one at a time because listUsers() only returns the first 50
+    const userEmails = new Map<string, string | null>()
+    async function getUserEmail(userId: string): Promise<string | null> {
+      const known = userEmails.get(userId)
+      if (known !== undefined) return known
+      const { data, error } = await supabase.auth.admin.getUserById(userId)
+      if (error) throw error
+      const email = data.user?.email ?? null
+      userEmails.set(userId, email)
+      return email
+    }
 
     let remindersSent = 0
+    let remindersFailed = 0
     const now = new Date()
 
     for (const saved of savedWithDeadlines) {
@@ -69,13 +80,15 @@ async function handleReminders(request: Request) {
         id: string
         slug: string
         title: string
+        status: string
+        deadline_type: string
         deadline_date: string | null
         deadline_display: string | null
         amount_display: string | null
         funders: { name: string } | null
       } | null
 
-      if (!opp?.deadline_date) continue
+      if (!opp?.deadline_date || !isOpenForApplications(opp)) continue
 
       const deadline = new Date(opp.deadline_date)
       const daysUntilDeadline = Math.ceil(
@@ -87,16 +100,18 @@ async function handleReminders(request: Request) {
 
       if (!shouldRemind) continue
 
-      const userEmail = userEmailMap.get(saved.user_id)
-      if (!userEmail) continue
-
       const urgency = daysUntilDeadline === 1 ? 'TOMORROW' : `in ${daysUntilDeadline} days`
 
+      const title = decodeEntities(opp.title)
+
       try {
-        await resend.emails.send({
+        const userEmail = await getUserEmail(saved.user_id)
+        if (!userEmail) continue
+
+        await sendEmail(resend, {
           from: 'GrantLink <hello@grantlink.org>',
           to: [userEmail],
-          subject: `Deadline ${urgency}: ${opp.title}`,
+          subject: `Deadline ${urgency}: ${title}`,
           html: `
             <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 40px 20px; color: #1a1a1a;">
               <div style="text-align: center; margin-bottom: 24px;">
@@ -115,11 +130,11 @@ async function handleReminders(request: Request) {
               </div>
 
               <h2 style="font-size: 18px; font-weight: 600; margin: 0 0 8px;">
-                <a href="https://grantlink.org/opportunity/${opp.slug}" style="color: #5C7C5E; text-decoration: none;">${opp.title}</a>
+                <a href="https://grantlink.org/opportunity/${opp.slug}" style="color: #5C7C5E; text-decoration: none;">${escapeHtml(title)}</a>
               </h2>
 
-              ${opp.funders?.name ? `<p style="color: #666; font-size: 14px; margin: 0 0 16px;">by ${opp.funders.name}</p>` : ''}
-              ${opp.amount_display ? `<p style="font-size: 14px; margin: 0 0 16px;">${opp.amount_display}</p>` : ''}
+              ${opp.funders?.name ? `<p style="color: #666; font-size: 14px; margin: 0 0 16px;">by ${escapeHtml(opp.funders.name)}</p>` : ''}
+              ${opp.amount_display ? `<p style="font-size: 14px; margin: 0 0 16px;">${escapeHtml(opp.amount_display)}</p>` : ''}
 
               <div style="text-align: center; margin-top: 24px;">
                 <a href="https://grantlink.org/opportunity/${opp.slug}" style="display: inline-block; background-color: #5C7C5E; color: #ffffff; padding: 12px 32px; border-radius: 9999px; text-decoration: none; font-size: 15px; font-weight: 600;">
@@ -130,19 +145,27 @@ async function handleReminders(request: Request) {
               <hr style="border: none; border-top: 1px solid #e5e5e5; margin: 32px 0 16px;" />
               <p style="color: #aaa; font-size: 12px; text-align: center; line-height: 1.5; margin: 0;">
                 You saved this grant on <a href="https://grantlink.org" style="color: #5C7C5E; text-decoration: none;">GrantLink</a>.<br />
-                Manage your saved grants in your <a href="https://grantlink.org/dashboard/saved" style="color: #aaa;">dashboard</a>.
+                Turn reminders off in your <a href="https://grantlink.org/dashboard/saved" style="color: #aaa;">saved grants</a>.
               </p>
             </div>
           `,
         })
         remindersSent++
       } catch (err) {
-        console.error(`[Deadline Reminders] Failed to send to ${userEmail}:`, err)
+        console.error(`[Deadline Reminders] Failed for user ${saved.user_id}:`, err)
+        remindersFailed++
       }
     }
 
-    console.log(`[Deadline Reminders] Sent ${remindersSent} reminders`)
-    return NextResponse.json({ success: true, reminders_sent: remindersSent })
+    console.log(`[Deadline Reminders] Sent ${remindersSent} reminders, ${remindersFailed} failed`)
+    return NextResponse.json(
+      {
+        success: remindersFailed === 0,
+        reminders_sent: remindersSent,
+        reminders_failed: remindersFailed,
+      },
+      { status: remindersFailed > 0 ? 500 : 200 }
+    )
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     console.error('[Deadline Reminders] Fatal error:', message)
