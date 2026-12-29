@@ -44,9 +44,10 @@ export async function getFunderBySlug(slug: string): Promise<{
     .select('id, slug, name, funder_type, description, website_url, logo_url, headquarters, country_code, total_giving, assets, ein, contact_email')
     .eq('slug', slug)
     .eq('is_verified', true)
-    .single()
+    .maybeSingle()
 
-  if (error || !data) return null
+  if (error) throw error
+  if (!data) return null
 
   const funder = data as FunderDetail
   const allOpps = await fetchAllOpportunityListItems()
@@ -57,31 +58,27 @@ export async function getFunderBySlug(slug: string): Promise<{
 
 export async function getAllFunderSlugs(): Promise<string[]> {
   const supabase = createPublicClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('funders')
     .select('slug')
     .eq('is_verified', true)
+
+  if (error) throw error
   return (data ?? []).map((f) => f.slug)
 }
 
 // Helper: fetch all opportunities with funder + focus area joins and map to OpportunityListItem.
 // Cached for an hour so search and funder pages don't reload and re-map every
 // opportunity on each request. The daily scrape cron is what changes this data.
-const fetchAllOpportunityListItemsCached = unstable_cache(
+//
+// Database errors are thrown, never turned into an empty result: pages are cached,
+// so an empty result would be served for an hour. When a refresh throws, Next.js
+// keeps serving the last good page instead.
+const fetchAllOpportunityListItems = unstable_cache(
   fetchAllOpportunityListItemsUncached,
   ['all-opportunity-list-items'],
   { revalidate: 3600, tags: ['opportunities'] }
 )
-
-async function fetchAllOpportunityListItems(): Promise<OpportunityListItem[]> {
-  try {
-    return await fetchAllOpportunityListItemsCached()
-  } catch (error) {
-    // Errors are thrown (not returned as []) so an empty result is never cached.
-    console.error('fetchAllOpportunityListItems error:', error)
-    return []
-  }
-}
 
 async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListItem[]> {
   const supabase = createPublicClient()
@@ -346,9 +343,10 @@ export async function getOpportunityBySlug(slug: string): Promise<OpportunityDet
     `)
     .eq('slug', slug)
     .eq('is_verified', true)
-    .single()
+    .maybeSingle()
 
-  if (error || !data) return null
+  if (error) throw error
+  if (!data) return null
 
   const funderData = data.funders as Record<string, unknown> | null
   const ofas = (data.opportunity_focus_areas as Array<{ focus_areas: { name: string; slug: string } | null }>) ?? []
@@ -479,6 +477,9 @@ export async function getHomepageData(): Promise<HomepageData> {
       .order('updated_at', { ascending: false })
       .limit(1),
   ])
+
+  const queryError = fundersResult.error ?? topFundersResult.error ?? lastUpdatedResult.error
+  if (queryError) throw queryError
 
   const now = new Date()
 
