@@ -15,7 +15,7 @@ https://grantlink.org
 
 ## Pages
 
-- / — Homepage with featured, closing-soon, and recently-added opportunities
+- / — Homepage with foundation grants, federal grants due soon, and new listings
 - /search — Full search with filters for type, focus area, amount, deadline, geography, org type
 - /opportunity/{slug} — Individual opportunity detail (amount, deadline, eligibility, funder info)
 - /funder/{slug} — Funder profile with all their listed opportunities
@@ -24,7 +24,7 @@ https://grantlink.org
 - /about — About GrantLink
 - /submit — Submit a new funding opportunity
 - /readiness — Grant readiness assessment
-- /partners — Corporate partnership matching
+- /partners — Companies that fund nonprofits
 
 ## Public API
 
@@ -48,7 +48,7 @@ GET /feed.xml — Atom feed of the 50 most recently added opportunities.
 
 ## Data Model
 
-Each opportunity has: title, slug, summary, type, status (open/closing_soon/closed), amount (min/max/exact in dollars), deadline (date or rolling), funder name and type, focus areas, eligible org types, eligible geography, eligible populations, application URL, and complexity rating.
+Each opportunity has: title, slug, summary, type, status (open/closing_soon/closed), amount (min/max/exact in dollars), deadline (date or rolling), funder name and type, focus areas, eligible org types, eligible geography, eligible populations, and application URL.
 
 ## Opportunity Types
 grant, fellowship, prize, competition, corporate_giving, impact_investment, scholarship, award, residency, accelerator

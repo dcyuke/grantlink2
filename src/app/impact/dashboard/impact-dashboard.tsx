@@ -108,7 +108,7 @@ export function ImpactDashboard() {
   // Redirect if no config
   if (config === null) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
+      <div className="page py-16 text-center">
         <BarChart3 className="mx-auto mb-4 h-10 w-10 text-muted-foreground/40" />
         <h2 className="mb-2 font-serif text-xl font-semibold text-foreground">
           No Impact Tracking Set Up
@@ -304,7 +304,7 @@ export function ImpactDashboard() {
   const chartPeriods = [...periods].reverse()
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="page py-8">
       {/* Header */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
@@ -621,7 +621,7 @@ function EntryView({
   }, [dirtyRef])
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="page py-8">
       <div className="mx-auto max-w-2xl">
         {/* Header */}
         <div className="mb-8">

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { ImpactDashboard } from './impact-dashboard'
 
 export const metadata: Metadata = {
-  title: 'Impact Dashboard | GrantLink',
+  title: 'Impact Dashboard',
   description:
     'Enter and visualize your nonprofit\'s impact data. Track outputs, outcomes, and long-term impact across reporting periods.',
 }

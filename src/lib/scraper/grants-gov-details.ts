@@ -13,6 +13,13 @@ interface GrantsGovSynopsis {
   estimatedFunding?: string
   numberOfAwards?: string
   applicantTypes?: Array<{ id: string }>
+  responseDateDesc?: string
+}
+
+export interface GrantsGovDetails {
+  columns: GrantsGovDetailColumns
+  /** What the agency wrote about the deadline, in words. */
+  deadlineNote: string | null
 }
 
 /** Columns of `opportunities` that come from the detail response. Amounts are in cents. */
@@ -48,7 +55,7 @@ const APPLICANT_TYPE_TO_ORG_TYPE: Record<string, string> = {
 /** Load one listing's details. Returns null if Grants.gov has none or can't be reached. */
 export async function fetchGrantsGovDetails(
   opportunityId: string
-): Promise<GrantsGovDetailColumns | null> {
+): Promise<GrantsGovDetails | null> {
   try {
     const response = await fetch(FETCH_OPPORTUNITY_API, {
       method: 'POST',
@@ -63,14 +70,15 @@ export async function fetchGrantsGovDetails(
 
     const json = await response.json()
     const synopsis = json?.data?.synopsis ?? json?.data?.forecast
-    return synopsis ? parseGrantsGovDetails(synopsis) : null
+    if (!synopsis) return null
+    return { columns: parseGrantsGovDetails(synopsis), deadlineNote: htmlToText(synopsis.responseDateDesc) }
   } catch (err) {
     console.error(`[Grants.gov] Details for ${opportunityId}:`, err)
     return null
   }
 }
 
-export function parseGrantsGovDetails(synopsis: GrantsGovSynopsis): GrantsGovDetailColumns {
+function parseGrantsGovDetails(synopsis: GrantsGovSynopsis): GrantsGovDetailColumns {
   const description = htmlToText(synopsis.synopsisDesc ?? synopsis.forecastDesc)
   const floor = parseAmount(synopsis.awardFloor)
   const ceiling = parseAmount(synopsis.awardCeiling)
@@ -88,8 +96,9 @@ export function parseGrantsGovDetails(synopsis: GrantsGovSynopsis): GrantsGovDet
     amount_min: floor && floor * 100,
     amount_max: ceiling && ceiling * 100,
     amount_display: formatAmountDisplay(floor, ceiling),
-    // The search only returns grants open to nonprofits
-    eligible_org_types: orgTypes.size > 0 ? [...orgTypes] : ['501c3'],
+    // The search only returns grants open to nonprofits. Sorted because the
+    // API lists them in a different order each time.
+    eligible_org_types: orgTypes.size > 0 ? [...orgTypes].sort() : ['501c3'],
     num_awards: Number.isInteger(numAwards) && numAwards > 0 ? numAwards : null,
     total_pool: totalPool && totalPool * 100,
   }

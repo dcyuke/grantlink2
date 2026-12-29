@@ -1,189 +1,62 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { useState, useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
-import { Menu, X, Building2 } from 'lucide-react'
-import { FeedbackDialog } from '@/components/feedback-dialog'
-import { AuthButton } from '@/components/auth/auth-button'
+import { Menu, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { getOrgProfile } from '@/lib/org-profile-storage'
-import { createClient } from '@/lib/supabase/client'
+
+const NAV = [
+  { href: '/search', label: 'Find grants' },
+  { href: '/partners', label: 'Company funders' },
+  { href: '/readiness', label: 'Are you ready to apply?' },
+  { href: '/about', label: 'About' },
+]
 
 export function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
-  const [orgName, setOrgName] = useState<string | null>(null)
-  const [isAuthed, setIsAuthed] = useState(false)
-  const ticking = useRef(false)
+  const [open, setOpen] = useState(false)
   const pathname = usePathname()
-  void pathname // kept for future route-awareness
 
-  useEffect(() => {
-    const supabase = createClient()
-
-    const loadOrg = () => {
-      const p = getOrgProfile()
-      setOrgName(p?.name?.trim() || null)
-    }
-
-    // Check auth state, only show org name if logged in
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setIsAuthed(!!user)
-      if (user) loadOrg()
-    })
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAuthed(!!session?.user)
-      if (session?.user) {
-        loadOrg()
-      } else {
-        setOrgName(null)
-      }
-    })
-
-    window.addEventListener('orgProfileUpdated', loadOrg)
-    return () => {
-      subscription.unsubscribe()
-      window.removeEventListener('orgProfileUpdated', loadOrg)
-    }
-  }, [])
-
-  useEffect(() => {
-    const onScroll = () => {
-      if (!ticking.current) {
-        requestAnimationFrame(() => {
-          setScrolled(window.scrollY > 20)
-          ticking.current = false
-        })
-        ticking.current = true
-      }
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+  const link = (item: (typeof NAV)[number], className: string) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      prefetch={item.href === '/search' ? false : undefined}
+      aria-current={pathname === item.href ? 'page' : undefined}
+      onClick={() => setOpen(false)}
+      className={cn('font-medium transition-colors', className, pathname === item.href ? 'text-primary' : 'text-foreground/75 hover:text-foreground')}
+    >
+      {item.label}
+    </Link>
+  )
 
   return (
-    <header className="sticky top-0 z-50 w-full px-4 py-3 transition-all duration-300">
-      <div className={cn(
-        "mx-auto flex max-w-6xl items-center justify-between rounded-2xl border bg-card/80 px-4 py-2.5 backdrop-blur-md transition-all duration-300",
-        scrolled
-          ? "border-border/40 shadow-md"
-          : "border-transparent shadow-sm"
-      )}>
-        {/* Logo */}
-        <Link href="/" className="flex items-center">
-          <span className="font-serif text-xl font-bold tracking-tight text-foreground">
-            Grant<span className="text-primary">Link</span>
-          </span>
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
+      <div className="page flex h-16 items-center justify-between">
+        <Link href="/" className="font-serif text-[1.6rem] font-bold tracking-tight">
+          Grant<span className="text-primary">Link</span>
         </Link>
 
-        {/* Desktop nav — centered floating pill */}
-        <nav className="hidden items-center md:flex">
-          <div className="flex items-center gap-1 rounded-full border border-border/30 bg-muted/50 px-1.5 py-1">
-            {[
-              { href: '/search', label: 'Find Grants' },
-              { href: '/partners', label: 'Funders' },
-              { href: '/readiness', label: 'Grant Readiness' },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                prefetch={item.href === '/search' ? false : undefined}
-                className="rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-primary/5 hover:text-foreground"
-              >
-                {item.label}
-              </Link>
-            ))}
-            <Link
-              href="/organization"
-              className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-primary/5 hover:text-foreground"
-            >
-              <Building2 className="h-3.5 w-3.5" />
-              {isAuthed && orgName ? orgName : 'My Org'}
-            </Link>
-          </div>
+        <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
+          {NAV.map((item) => link(item, 'text-[15px]'))}
         </nav>
 
-        {/* Auth (desktop) */}
-        <div className="hidden items-center gap-1 md:flex">
-          <AuthButton />
-        </div>
-
-        {/* Mobile: auth + menu */}
-        <div className="flex items-center gap-2 md:hidden">
-          <AuthButton />
-          <button
-            className="inline-flex items-center justify-center rounded-full p-2 text-muted-foreground transition-colors hover:bg-primary/5 hover:text-foreground"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
+        <button
+          type="button"
+          className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-md md:hidden"
+          aria-expanded={open}
+          aria-controls="mobile-nav"
+          aria-label={open ? 'Close menu' : 'Open menu'}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+        </button>
       </div>
 
-      {/* Mobile nav */}
-      {mobileMenuOpen && (
-        <div className="border-t border-border/40 bg-card/95 backdrop-blur-sm md:hidden">
-          <nav className="container mx-auto flex flex-col gap-1 px-4 py-3">
-            <Link
-              href="/search"
-              prefetch={false}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Find Grants
-            </Link>
-            <Link
-              href="/partners"
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Funders & Partners
-            </Link>
-            <Link
-              href="/readiness"
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Grant Readiness Assessment
-            </Link>
-            <Link
-              href="/organization"
-              className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <Building2 className="h-4 w-4" />
-              {isAuthed && orgName ? orgName : 'My Organization'}
-            </Link>
-            <Link
-              href="/dashboard"
-              prefetch={false}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              My Dashboard
-            </Link>
-            <Link
-              href="/about"
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              About
-            </Link>
-            <div className="px-3 py-1">
-              <FeedbackDialog
-                trigger={
-                  <button className="w-full rounded-md py-1.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-                    Feedback
-                  </button>
-                }
-              />
-            </div>
-          </nav>
-        </div>
+      {open && (
+        <nav id="mobile-nav" aria-label="Main" className="border-t border-border md:hidden">
+          <div className="page flex flex-col py-2">{NAV.map((item) => link(item, 'py-3 text-lg'))}</div>
+        </nav>
       )}
     </header>
   )

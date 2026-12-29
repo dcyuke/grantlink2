@@ -9,7 +9,11 @@ import {
   POPULATION_OPTIONS,
   ORG_TYPE_OPTIONS,
   AMOUNT_PRESETS,
+  DEADLINE_OPTIONS,
+  FUNDER_PRESETS,
+  US_STATES,
 } from '@/lib/constants'
+import { formatAmountRange } from '@/lib/utils'
 
 interface FilterPill {
   key: string
@@ -32,11 +36,25 @@ export function ActiveFilters() {
   })
 
   // Funder types
-  const funderTypes = searchParams.get('funderTypes')?.split(',') || []
-  funderTypes.forEach((t) => {
-    const label = FUNDER_TYPE_LABELS[t as keyof typeof FUNDER_TYPE_LABELS]
-    if (label) pills.push({ key: `ft-${t}`, paramKey: 'funderTypes', label })
-  })
+  const funderTypes = searchParams.get('funderTypes')
+  if (funderTypes) {
+    const label =
+      FUNDER_PRESETS.find((preset) => preset.types.join(',') === funderTypes)?.label ??
+      FUNDER_TYPE_LABELS[funderTypes as keyof typeof FUNDER_TYPE_LABELS] ??
+      'Funder type'
+    pills.push({ key: 'funder', paramKey: 'funderTypes', label })
+  }
+
+  // State
+  const geography = searchParams.get('geography')
+  if (geography) {
+    const label = US_STATES.find((state) => state.value === geography)?.label ?? geography
+    pills.push({ key: 'geography', paramKey: 'geography', label })
+  }
+
+  if (searchParams.get('newThisWeek') === 'true') {
+    pills.push({ key: 'new', paramKey: 'newThisWeek', label: 'New this week' })
+  }
 
   // Focus areas
   const focusAreas = searchParams.get('focusAreas')?.split(',') || []
@@ -64,25 +82,21 @@ export function ActiveFilters() {
   const amountMax = searchParams.get('amountMax')
   if (amountMin || amountMax) {
     const preset = AMOUNT_PRESETS.find(
-      (p) => String(p.min) === amountMin && (p.max === null ? !amountMax : String(p.max) === amountMax)
+      (p) => String(p.min ?? '') === (amountMin ?? '') && String(p.max ?? '') === (amountMax ?? '')
     )
     pills.push({
       key: 'amount',
       paramKey: 'amount',
-      label: preset?.label || `$${Number(amountMin || 0) / 100} - $${amountMax ? Number(amountMax) / 100 : '∞'}`,
+      label: preset?.label ??
+        formatAmountRange(amountMin ? Number(amountMin) : null, amountMax ? Number(amountMax) : null, null, null),
     })
   }
 
   // Deadline
   const deadline = searchParams.get('deadline')
   if (deadline) {
-    const labels: Record<string, string> = {
-      open: 'Open now',
-      '30days': 'Next 30 days',
-      '90days': 'Next 90 days',
-      rolling: 'Rolling',
-    }
-    pills.push({ key: 'deadline', paramKey: 'deadline', label: labels[deadline] || deadline })
+    const label = DEADLINE_OPTIONS.find((option) => option.value === deadline)?.label ?? deadline
+    pills.push({ key: 'deadline', paramKey: 'deadline', label })
   }
 
   // Query
@@ -99,7 +113,7 @@ export function ActiveFilters() {
     if (pill.paramKey === 'amount') {
       params.delete('amountMin')
       params.delete('amountMax')
-    } else if (['types', 'funderTypes', 'focusAreas', 'populations', 'orgTypes'].includes(pill.paramKey)) {
+    } else if (['types', 'focusAreas', 'populations', 'orgTypes'].includes(pill.paramKey)) {
       const current = params.get(pill.paramKey)?.split(',') || []
       const value = pill.key.split('-').slice(1).join('-')
       const next = current.filter((v) => v !== value)
@@ -116,32 +130,23 @@ export function ActiveFilters() {
     router.push(`${pathname}?${params.toString()}`, { scroll: false })
   }
 
-  const clearAll = () => {
-    router.push(pathname)
-  }
-
   return (
-    <div className="flex flex-wrap items-center gap-2 pt-3">
-      {pills.map((pill, i) => (
+    <div className="flex flex-wrap items-center gap-2 pt-4">
+      {pills.map((pill) => (
         <button
           key={pill.key}
+          type="button"
           onClick={() => removePill(pill)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary transition-all hover:bg-primary/20 hover:shadow-sm animate-[chip-in_0.25s_ease-out_both]"
-          style={{ animationDelay: `${i * 40}ms` }}
+          aria-label={`Remove filter: ${pill.label}`}
+          className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3.5 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
         >
           {pill.label}
-          <X className="h-3 w-3 transition-transform hover:scale-125" />
+          <X aria-hidden className="h-3.5 w-3.5" />
         </button>
       ))}
-      {pills.length > 1 && (
-        <button
-          onClick={clearAll}
-          className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground animate-[chip-in_0.25s_ease-out_both]"
-          style={{ animationDelay: `${pills.length * 40}ms` }}
-        >
-          Clear all
-        </button>
-      )}
+      <button type="button" onClick={() => router.push(pathname)} className="text-link px-2 text-sm">
+        Clear all
+      </button>
     </div>
   )
 }

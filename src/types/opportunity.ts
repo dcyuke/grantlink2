@@ -49,6 +49,7 @@ export interface OpportunityListItem {
   deadline_type: DeadlineType
   deadline_date: string | null
   deadline_display: string | null
+  open_date: string | null
   eligible_org_types: string[] | null
   eligible_geography: string[] | null
   eligible_populations: string[] | null
@@ -71,7 +72,6 @@ export interface OpportunityDetail extends OpportunityListItem {
   eligibility_summary: string | null
   total_pool: number | null
   num_awards: number | null
-  open_date: string | null
   cycle_frequency: string | null
   eligible_org_budget_min: number | null
   eligible_org_budget_max: number | null

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { ImpactLanding } from './impact-landing'
 
 export const metadata: Metadata = {
-  title: 'Impact Measurement | GrantLink',
+  title: 'Impact Measurement',
   description:
     'Impact measurement tools designed for small and mid-sized nonprofits. Choose your issue area, track the right metrics, and generate polished reports for donors and stakeholders.',
   openGraph: {

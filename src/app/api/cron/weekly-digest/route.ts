@@ -53,6 +53,7 @@ async function handleDigest(request: Request) {
         opportunity_focus_areas ( focus_areas ( slug, name ) )
       `)
       .eq('is_verified', true)
+      .in('status', ['open', 'closing_soon', 'upcoming'])
       .gte('created_at', weekAgo)
       .order('created_at', { ascending: false })
 

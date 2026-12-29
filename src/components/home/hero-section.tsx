@@ -4,31 +4,23 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import Link from 'next/link'
-
-const QUICK_FILTERS = [
-  { label: 'Closing Soon', param: 'deadline=30days&sort=deadline_asc' },
-  { label: 'New This Week', param: 'newThisWeek=true' },
-  { label: 'Rolling Deadlines', param: 'deadline=rolling' },
-  { label: 'Corporate Giving', param: 'types=corporate_giving' },
-  { label: 'Education', param: 'focusAreas=education' },
-  { label: 'Environment', param: 'focusAreas=environment' },
-]
 
 const SEARCH_EGGS: Record<string, string> = {
-  'free money': "If only! But these grants are pretty close.",
+  'free money': 'If only! But these grants are pretty close.',
   'help': "That's what we're here for!",
-  'nonprofit life': "We see you. Coffee helps. Grants help more.",
+  'nonprofit life': 'We see you. Coffee helps. Grants help more.',
   'drew': "Oh hey, that's the person who built this!",
-  'yukelson': "The creator sends their regards!",
+  'yukelson': 'The creator sends their regards!',
   'the answer': "42. But also, try searching for 'education'.",
 }
 
 interface HeroSectionProps {
   opportunityCount: number
+  /** Already formatted, e.g. "December 29". */
+  lastChecked: string | null
 }
 
-export function HeroSection({ opportunityCount }: HeroSectionProps) {
+export function HeroSection({ opportunityCount, lastChecked }: HeroSectionProps) {
   const [query, setQuery] = useState('')
   const [secretMessage, setSecretMessage] = useState<string | null>(null)
   const router = useRouter()
@@ -36,91 +28,63 @@ export function HeroSection({ opportunityCount }: HeroSectionProps) {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
     const q = query.trim()
+    const results = q ? `/search?q=${encodeURIComponent(q)}` : '/search'
     const egg = SEARCH_EGGS[q.toLowerCase()]
     if (egg) {
       setSecretMessage(egg)
-      setTimeout(() => {
-        setSecretMessage(null)
-        router.push(`/search?q=${encodeURIComponent(q)}`)
-      }, 2000)
+      setTimeout(() => router.push(results), 2000)
       return
     }
-    if (q) {
-      router.push(`/search?q=${encodeURIComponent(q)}`)
-    } else {
-      router.push('/search')
-    }
+    router.push(results)
   }
 
   return (
-    <section className="relative overflow-hidden bg-hero-bg">
-      {/* Dynamic gradient blobs — shades of green */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -left-40 h-[600px] w-[600px] rounded-full bg-[oklch(0.85_0.08_145_/_0.30)] blur-[118px] will-change-transform animate-blob-drift" />
-        <div className="absolute -top-20 -right-40 h-[500px] w-[500px] rounded-full bg-[oklch(0.88_0.06_160_/_0.25)] blur-[118px] will-change-transform animate-blob-drift animation-delay-200" />
-        <div className="absolute -bottom-40 left-1/3 h-[400px] w-[400px] rounded-full bg-[oklch(0.82_0.05_130_/_0.20)] blur-[118px] will-change-transform animate-blob-drift animation-delay-400" />
-      </div>
+    <section className="relative isolate overflow-hidden bg-gradient-to-b from-background to-hero-sky">
+      <div className="page pb-44 pt-16 sm:pb-52 sm:pt-24">
+        <h1 className="max-w-3xl text-balance font-serif text-[2.75rem] font-semibold leading-[1.05] tracking-tight text-foreground sm:text-6xl">
+          Find a grant for your nonprofit
+        </h1>
+        <p className="mt-5 max-w-xl text-lg leading-relaxed text-foreground/80">
+          {opportunityCount > 0 ? `${opportunityCount} open grants` : 'Open grants'}, checked every day. Free, with no
+          account to set up.
+        </p>
 
-      <div className="relative container mx-auto px-4 pb-14 pt-16 md:pb-20 md:pt-20">
-        {/* Large serif display heading */}
-        <div className="mx-auto max-w-4xl text-center">
-          <div className="mb-8 inline-block rounded-full border border-hero-border bg-hero-card/50 px-5 py-2 backdrop-blur-sm">
-            <p className="text-sm font-extrabold tracking-[0.2em] uppercase text-primary">
-              Built for small and mid-sized nonprofits
-            </p>
+        <form onSubmit={handleSearch} role="search" className="mt-8 flex max-w-2xl flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <Search aria-hidden className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+            <label htmlFor="search-input" className="sr-only">Search grants</label>
+            <input
+              id="search-input"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Try “education” or “farm”"
+              className="field h-14 pl-12 text-lg"
+            />
           </div>
-
-          <h1 className="mb-6 font-serif text-5xl font-extrabold tracking-tight text-hero-fg sm:text-6xl md:text-7xl lg:text-[5.5rem] lg:leading-[1.05] animate-fade-in-up">
-            Find grants for{' '}
-            <span className="text-primary">your nonprofit.</span>
-          </h1>
-
-          <p className="mx-auto mb-10 max-w-2xl text-lg leading-relaxed text-hero-muted md:text-xl animate-fade-in-up animation-delay-200">
-            Search {opportunityCount > 0 ? `${opportunityCount.toLocaleString()} open` : 'open'} grants, fellowships, and corporate giving programs. Free, and updated daily.
-          </p>
-
-          {/* Search bar — pill shape */}
-          <form onSubmit={handleSearch} className="mx-auto mb-6 max-w-2xl animate-fade-in-up animation-delay-400">
-            <div className="flex items-center gap-2 rounded-full border border-hero-border bg-hero-input-bg p-1.5 shadow-lg shadow-primary/5 transition-all focus-within:border-primary/60 focus-within:shadow-primary/10">
-              <div className="flex flex-1 items-center gap-3 pl-4">
-                <Search className="h-5 w-5 shrink-0 text-hero-muted/60" />
-                <input
-                  id="search-input"
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search grants, fellowships, focus areas..."
-                  className="w-full bg-transparent py-2.5 text-base text-hero-fg outline-none placeholder:text-hero-muted/50"
-                />
-              </div>
-              <Button type="submit" size="lg" className="shrink-0 rounded-full px-6">
-                Search
-              </Button>
-            </div>
-            {secretMessage && (
-              <p className="mt-3 animate-[success-pop_0.3s_ease-out] text-sm font-medium text-primary">
-                {secretMessage}
-              </p>
-            )}
-          </form>
-
-          {/* Quick filter pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <span className="text-sm text-hero-muted/60">Quick search:</span>
-            {QUICK_FILTERS.map((filter) => (
-              <Link
-                key={filter.label}
-                href={`/search?${filter.param}`}
-                prefetch={false}
-                className="rounded-full border border-hero-border/60 bg-transparent px-4 py-1.5 text-sm text-hero-muted transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-hero-fg"
-              >
-                {filter.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-
+          <Button type="submit" className="h-14 px-8 text-lg">Search</Button>
+        </form>
+        <p aria-live="polite" className="mt-3 min-h-6 text-sm text-foreground/75">
+          {secretMessage ?? (lastChecked && `Last checked ${lastChecked}`)}
+        </p>
       </div>
+      <Hills />
     </section>
+  )
+}
+
+/** Layered hills along the bottom edge, fading into the page. */
+function Hills() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 1440 220"
+      preserveAspectRatio="none"
+      className="absolute inset-x-0 bottom-0 -z-10 h-40 w-full sm:h-52"
+    >
+      <path className="fill-hill-1" d="M0 120C180 60 330 40 520 84s330 50 520 4 290-52 400-26v158H0Z" />
+      <path className="fill-hill-2" d="M0 150c160-22 300 6 470 22s300-52 500-60 330 40 470 22v86H0Z" />
+      <path className="fill-hill-3" d="M0 196c220-34 420-16 640-4s420-34 800-22v50H0Z" />
+    </svg>
   )
 }

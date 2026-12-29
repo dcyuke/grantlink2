@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
-import { PageTint } from '@/components/layout/page-tint'
 import { ReadinessQuiz } from './readiness-quiz'
 
 export const metadata: Metadata = {
-  title: 'Grant Readiness Self-Assessment | GrantLink',
+  title: 'Grant Readiness Self-Assessment',
   description:
     'Find out if your small or mid-sized nonprofit is ready to apply for grants. This self-assessment helps lean teams identify strengths and areas to strengthen before applying.',
   openGraph: {
@@ -16,20 +15,12 @@ export const metadata: Metadata = {
 
 export default function ReadinessPage() {
   return (
-    <div className="relative container mx-auto px-4 py-8">
-      <PageTint color="oklch(0.55 0.08 145 / 0.20)" />
-      <div className="mx-auto max-w-2xl">
-        {/* Hero */}
-        <div className="mb-8 text-center">
-          <h1 className="mb-3 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-            Grant Readiness Self-Assessment
-          </h1>
-          <p className="text-lg leading-relaxed text-muted-foreground">
-            Answer a few quick questions to see how prepared your small or mid-sized
-            nonprofit is to pursue grant funding — and get tailored tips to strengthen your applications.
-          </p>
-        </div>
-
+    <div className="page pt-8 sm:pt-12">
+      <div className="max-w-2xl">
+        <h1 className="section-title sm:text-5xl">Are you ready to apply?</h1>
+        <p className="mb-10 mt-3 text-lg leading-relaxed text-muted-foreground">
+          Twelve quick questions. At the end you’ll see what’s in place and what to work on before your first application.
+        </p>
         <ReadinessQuiz />
       </div>
     </div>
