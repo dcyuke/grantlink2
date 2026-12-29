@@ -118,3 +118,48 @@ export function slugify(text: string): string {
     .replace(/-+/g, '-')
     .trim()
 }
+
+/**
+ * True if a grant can still be applied for: not marked closed, and its
+ * deadline (if it has a fixed one) hasn't passed.
+ */
+export function isOpenForApplications(opp: {
+  status: string
+  deadline_type: string
+  deadline_date: string | null
+}): boolean {
+  if (opp.status === 'closed') return false
+  if (opp.deadline_type === 'rolling' || opp.deadline_type === 'continuous') return true
+  if (!opp.deadline_date) return true
+  return opp.deadline_date.slice(0, 10) >= new Date().toISOString().slice(0, 10)
+}
+
+const HTML_ENTITIES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  ndash: '\u2013', mdash: '\u2014', hellip: '\u2026', bull: '\u2022',
+  lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d',
+  uuml: '\u00fc', ouml: '\u00f6', auml: '\u00e4', eacute: '\u00e9',
+  egrave: '\u00e8', aacute: '\u00e1', iacute: '\u00ed', oacute: '\u00f3',
+  uacute: '\u00fa', ntilde: '\u00f1', ccedil: '\u00e7',
+  sect: '\u00a7', para: '\u00b6', middot: '\u00b7', deg: '\u00b0', plusmn: '\u00b1',
+  copy: '\u00a9', reg: '\u00ae', trade: '\u2122', times: '\u00d7', frac12: '\u00bd',
+  frac14: '\u00bc', le: '\u2264', ge: '\u2265', cent: '\u00a2', pound: '\u00a3', euro: '\u20ac',
+  ensp: ' ', emsp: ' ', thinsp: ' ', shy: '', zwnj: '', zwj: '', lrm: '', rlm: '',
+}
+
+/**
+ * Turn HTML entities from source sites ("&ndash;", "&#8203;") into plain text.
+ * The result is still untrusted text: render it as text, never as HTML.
+ */
+export function decodeEntities(text: string): string {
+  return text
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (match, code: string) => {
+      if (code[0] !== '#') return HTML_ENTITIES[code.toLowerCase()] ?? match
+      const n = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10)
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : match
+    })
+    .replace(/\u200b/g, '')
+    .replace(/[\u00a0\u202f]/g, ' ')
+    .replace(/ {2,}/g, ' ')
+    .trim()
+}

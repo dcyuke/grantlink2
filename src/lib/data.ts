@@ -1,10 +1,13 @@
 import type { OpportunityListItem, OpportunityDetail, FocusArea, FunderDetail, FunderType } from '@/types/opportunity'
-import { createClient } from '@/lib/supabase/server'
+import { unstable_cache } from 'next/cache'
+import { createPublicClient } from '@/lib/supabase/public'
+import { isMedicalResearchGrant } from '@/lib/relevance'
+import { decodeEntities, isOpenForApplications } from '@/lib/utils'
 
 // This module provides data access functions powered by Supabase.
 
 export async function getFocusAreas(): Promise<FocusArea[]> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const { data, error } = await supabase
     .from('focus_areas')
     .select('id, slug, name, parent_id, icon, sort_order')
@@ -18,7 +21,7 @@ export async function getFocusAreas(): Promise<FocusArea[]> {
 }
 
 export async function getFunders(): Promise<FunderDetail[]> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const { data, error } = await supabase
     .from('funders')
     .select('id, slug, name, funder_type, description, website_url, logo_url, headquarters, country_code, total_giving, assets, ein, contact_email')
@@ -36,36 +39,51 @@ export async function getFunderBySlug(slug: string): Promise<{
   funder: FunderDetail
   opportunities: OpportunityListItem[]
 } | null> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .from('funders')
     .select('id, slug, name, funder_type, description, website_url, logo_url, headquarters, country_code, total_giving, assets, ein, contact_email')
     .eq('slug', slug)
     .eq('is_verified', true)
-    .single()
+    .maybeSingle()
 
-  if (error || !data) return null
+  if (error) throw error
+  if (!data) return null
 
   const funder = data as FunderDetail
   const allOpps = await fetchAllOpportunityListItems()
-  const opportunities = allOpps.filter((opp) => opp.funder_slug === slug)
+  const opportunities = allOpps.filter((opp) => opp.funder_slug === slug && isListed(opp))
 
   return { funder, opportunities }
 }
 
 export async function getAllFunderSlugs(): Promise<string[]> {
-  const supabase = await createClient()
-  const { data } = await supabase
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
     .from('funders')
     .select('slug')
     .eq('is_verified', true)
+
+  if (error) throw error
   return (data ?? []).map((f) => f.slug)
 }
 
-// Helper: fetch all opportunities with funder + focus area joins and map to OpportunityListItem
-async function fetchAllOpportunityListItems(): Promise<OpportunityListItem[]> {
-  const supabase = await createClient()
+// Helper: fetch all opportunities with funder + focus area joins and map to OpportunityListItem.
+// Cached for a day so search and funder pages don't reload and re-map every
+// opportunity on each request. refreshPublicPages() clears it when data changes.
+//
+// Database errors are thrown, never turned into an empty result: pages are cached,
+// so an empty result would keep being served. When a refresh throws, Next.js
+// keeps serving the last good page instead.
+const fetchAllOpportunityListItems = unstable_cache(
+  fetchAllOpportunityListItemsUncached,
+  ['all-opportunity-list-items'],
+  { revalidate: 86400, tags: ['opportunities'] }
+)
+
+async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListItem[]> {
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .from('opportunities')
@@ -81,10 +99,7 @@ async function fetchAllOpportunityListItems(): Promise<OpportunityListItem[]> {
     `)
     .eq('is_verified', true)
 
-  if (error) {
-    console.error('fetchAllOpportunityListItems error:', error)
-    return []
-  }
+  if (error) throw error
 
   return (data ?? []).map((row: Record<string, unknown>) => {
     const funder = row.funders as Record<string, unknown> | null
@@ -93,7 +108,7 @@ async function fetchAllOpportunityListItems(): Promise<OpportunityListItem[]> {
     return {
       id: row.id as string,
       slug: row.slug as string,
-      title: row.title as string,
+      title: decodeEntities(row.title as string),
       summary: row.summary as string | null,
       opportunity_type: row.opportunity_type as OpportunityListItem['opportunity_type'],
       status: row.status as OpportunityListItem['status'],
@@ -124,12 +139,22 @@ async function fetchAllOpportunityListItems(): Promise<OpportunityListItem[]> {
 }
 
 export async function getFeaturedOpportunities(): Promise<OpportunityListItem[]> {
-  const all = await fetchAllOpportunityListItems()
+  const all = await getOpenOpportunities()
   return all.filter((opp) => opp.is_featured).slice(0, 6)
 }
 
-export async function getAllOpportunities(): Promise<OpportunityListItem[]> {
-  return fetchAllOpportunityListItems()
+/** Shown in search and lists: can still be applied for, and suits nonprofits. */
+function isListed(opp: OpportunityListItem): boolean {
+  return (
+    isOpenForApplications(opp) &&
+    !isMedicalResearchGrant({ title: opp.title, funderSlug: opp.funder_slug })
+  )
+}
+
+/** Every grant shown on the site. Others keep their own page but aren't listed. */
+export async function getOpenOpportunities(): Promise<OpportunityListItem[]> {
+  const all = await fetchAllOpportunityListItems()
+  return all.filter(isListed)
 }
 
 export interface SearchFilters {
@@ -157,8 +182,7 @@ export async function searchOpportunities(filters: SearchFilters): Promise<{
   page: number
   pageSize: number
 }> {
-  const all = await fetchAllOpportunityListItems()
-  let results = [...all]
+  let results = await getOpenOpportunities()
 
   // Text search
   if (filters.q) {
@@ -319,7 +343,7 @@ export async function searchOpportunities(filters: SearchFilters): Promise<{
 }
 
 export async function getOpportunityBySlug(slug: string): Promise<OpportunityDetail | null> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .from('opportunities')
@@ -330,9 +354,10 @@ export async function getOpportunityBySlug(slug: string): Promise<OpportunityDet
     `)
     .eq('slug', slug)
     .eq('is_verified', true)
-    .single()
+    .maybeSingle()
 
-  if (error || !data) return null
+  if (error) throw error
+  if (!data) return null
 
   const funderData = data.funders as Record<string, unknown> | null
   const ofas = (data.opportunity_focus_areas as Array<{ focus_areas: { name: string; slug: string } | null }>) ?? []
@@ -340,7 +365,7 @@ export async function getOpportunityBySlug(slug: string): Promise<OpportunityDet
   return {
     id: data.id,
     slug: data.slug,
-    title: data.title,
+    title: decodeEntities(data.title),
     summary: data.summary ?? null,
     description: data.description ?? null,
     opportunity_type: data.opportunity_type,
@@ -403,7 +428,7 @@ export async function getOpportunityBySlug(slug: string): Promise<OpportunityDet
 }
 
 export async function getOpportunityStats() {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const [opps, fundrs, fas] = await Promise.all([
     supabase.from('opportunities').select('id', { count: 'exact', head: true }).eq('is_verified', true),
@@ -444,11 +469,11 @@ function formatFundingTotal(cents: number): string {
 }
 
 export async function getHomepageData(): Promise<HomepageData> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   // Fetch opportunity items + funder data in parallel
-  const [allItems, fundersResult, topFundersResult, lastUpdatedResult] = await Promise.all([
-    fetchAllOpportunityListItems(),
+  const [openItems, fundersResult, topFundersResult, lastUpdatedResult] = await Promise.all([
+    getOpenOpportunities(),
     supabase.from('funders').select('id', { count: 'exact', head: true }).eq('is_verified', true),
     supabase
       .from('funders')
@@ -464,14 +489,17 @@ export async function getHomepageData(): Promise<HomepageData> {
       .limit(1),
   ])
 
+  const queryError = fundersResult.error ?? topFundersResult.error ?? lastUpdatedResult.error
+  if (queryError) throw queryError
+
   const now = new Date()
 
   // Featured (rotated daily by cron)
-  const featured = allItems.filter((opp) => opp.is_featured).slice(0, 6)
+  const featured = openItems.filter((opp) => opp.is_featured).slice(0, 6)
 
   // Closing soon — deadline within next 14 days, sorted soonest first
   const fourteenDays = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)
-  const closingSoon = allItems
+  const closingSoon = openItems
     .filter((opp) => {
       if (!opp.deadline_date) return false
       const d = new Date(opp.deadline_date)
@@ -482,14 +510,14 @@ export async function getHomepageData(): Promise<HomepageData> {
 
   // Recently added — last 7 days, newest first
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-  const recentlyAdded = allItems
+  const recentlyAdded = openItems
     .filter((opp) => new Date(opp.created_at) >= sevenDaysAgo)
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, 6)
 
   // Deadlines this month
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
-  const deadlinesThisMonth = allItems.filter((opp) => {
+  const deadlinesThisMonth = openItems.filter((opp) => {
     if (!opp.deadline_date) return false
     const d = new Date(opp.deadline_date)
     return d >= now && d <= endOfMonth && (opp.status === 'open' || opp.status === 'closing_soon')
@@ -497,7 +525,7 @@ export async function getHomepageData(): Promise<HomepageData> {
 
   // Total funding available (sum of max amounts, in cents)
   let totalCents = 0
-  for (const opp of allItems) {
+  for (const opp of openItems) {
     const amt = opp.amount_max ?? opp.amount_exact ?? 0
     if (amt > 0) totalCents += amt
   }
@@ -509,7 +537,7 @@ export async function getHomepageData(): Promise<HomepageData> {
     featured,
     closingSoon,
     recentlyAdded,
-    opportunityCount: allItems.length,
+    opportunityCount: openItems.length,
     funderCount: fundersResult.count ?? 0,
     totalFundingDisplay: formatFundingTotal(totalCents),
     deadlinesThisMonth,

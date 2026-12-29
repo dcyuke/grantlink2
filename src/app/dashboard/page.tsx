@@ -6,8 +6,6 @@ import {
   Bookmark,
   ClipboardList,
   Building2,
-  BarChart3,
-  FileText,
   Handshake,
   ClipboardCheck,
   ArrowRight,
@@ -17,7 +15,7 @@ import { DashboardChecklist } from './dashboard-checklist'
 
 export const metadata: Metadata = {
   title: 'Dashboard | GrantLink',
-  description: 'Your GrantLink dashboard — saved grants, applications, impact tools, and more.',
+  description: 'Your GrantLink dashboard — saved grants, applications, and more.',
 }
 
 export default async function DashboardPage() {
@@ -38,18 +36,18 @@ export default async function DashboardPage() {
       </div>
 
       {/* Quick actions grid */}
-      <div className="mb-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Link href="/search" className="group">
+      <div className="mb-10 grid gap-4 md:grid-cols-3">
+        <Link href="/search" prefetch={false} className="group">
           <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
               <Search className="h-5 w-5 text-primary" />
             </div>
             <h3 className="font-semibold text-foreground">Find Grants</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Search thousands of opportunities</p>
+            <p className="mt-1 text-sm text-muted-foreground">Search open opportunities</p>
           </div>
         </Link>
 
-        <Link href="/dashboard/saved" className="group">
+        <Link href="/dashboard/saved" prefetch={false} className="group">
           <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
               <Bookmark className="h-5 w-5 text-amber-600" />
@@ -59,23 +57,13 @@ export default async function DashboardPage() {
           </div>
         </Link>
 
-        <Link href="/dashboard/tracker" className="group">
+        <Link href="/dashboard/tracker" prefetch={false} className="group">
           <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
               <ClipboardList className="h-5 w-5 text-blue-600" />
             </div>
             <h3 className="font-semibold text-foreground">Application Tracker</h3>
             <p className="mt-1 text-sm text-muted-foreground">Track your grant applications</p>
-          </div>
-        </Link>
-
-        <Link href="/impact/dashboard" className="group">
-          <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100">
-              <BarChart3 className="h-5 w-5 text-emerald-600" />
-            </div>
-            <h3 className="font-semibold text-foreground">Impact Dashboard</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Track and visualize your outcomes</p>
           </div>
         </Link>
       </div>
@@ -86,11 +74,10 @@ export default async function DashboardPage() {
       {/* More tools section */}
       <div className="mt-10">
         <h2 className="mb-4 font-serif text-lg font-semibold text-foreground">More Tools</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-3">
           {[
             { icon: Building2, title: 'Organization Profile', desc: 'Set up your org identity', href: '/organization', color: 'text-emerald-600' },
             { icon: ClipboardCheck, title: 'Grant Readiness Assessment', desc: 'Assess your grant-readiness', href: '/readiness', color: 'text-amber-600' },
-            { icon: FileText, title: 'Impact Reports', desc: 'Generate funder reports', href: '/impact/report', color: 'text-blue-600' },
             { icon: Handshake, title: 'Partner Matcher', desc: 'Find aligned corporate funders', href: '/partners', color: 'text-violet-600' },
           ].map((tool) => (
             <Link

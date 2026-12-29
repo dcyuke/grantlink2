@@ -22,7 +22,7 @@ export default function AboutPage() {
             About GrantLink
           </h1>
           <p className="mx-auto max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            Connected tools that help small nonprofits find funding, prove impact, and focus on what matters most.
+            Free grant search for small and mid-sized nonprofits.
           </p>
         </div>
       </div>
@@ -47,9 +47,7 @@ export default function AboutPage() {
               </div>
               <div className="grid gap-6 sm:grid-cols-2">
                 {[
-                  { title: 'Grant Discovery', desc: 'Search thousands of grants, fellowships, prizes, and corporate giving programs. Filter by amount, deadline, focus area, and eligibility.' },
-                  { title: 'Impact Measurement', desc: 'Track outputs, outcomes, and impact with expert-informed frameworks for 20 issue areas.' },
-                  { title: 'M&E Plan Builder', desc: 'Build a monitoring and evaluation plan in minutes with our guided questionnaire.' },
+                  { title: 'Grant Discovery', desc: 'Search open grants, fellowships, prizes, and corporate giving programs. Filter by amount, deadline, focus area, and eligibility.' },
                   { title: 'Partner Matcher', desc: 'Find corporate funders aligned with your focus areas and partnership style.' },
                   { title: 'Readiness Assessment', desc: 'A quick self-assessment to identify where your org stands for grant applications.' },
                 ].map((item) => (
@@ -123,7 +121,7 @@ export default function AboutPage() {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="gap-2 rounded-full px-6">
-                <Link href="/search">
+                <Link href="/search" prefetch={false}>
                   <Search className="h-4 w-4" />
                   Browse Grants
                 </Link>

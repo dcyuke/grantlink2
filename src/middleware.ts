@@ -53,15 +53,14 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  // Only run on routes that actually need the signed-in user. Running this on
+  // every public page made each visit (and every bot crawl) call Supabase and
+  // blocked page caching, which pushed the site over Vercel's Hobby CPU limit.
+  // The browser Supabase client keeps sessions refreshed on other pages.
   matcher: [
-    /*
-     * Match all request paths except:
-     * - _next/static (static files)
-     * - _next/image (image optimization)
-     * - favicon.ico (favicon file)
-     * - public folder assets
-     * - API routes
-     */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|api/).*)',
+    '/dashboard/:path*',
+    '/login',
+    '/signup',
+    '/auth/:path*',
   ],
 }

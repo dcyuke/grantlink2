@@ -10,6 +10,15 @@ import { ArrowRight } from 'lucide-react'
 import type { Metadata } from 'next'
 import type { OpportunityType } from '@/types/opportunity'
 
+// Cache this for a day instead of rendering it on every request. The daily
+// scrape and admin approvals refresh it sooner (see lib/revalidate.ts).
+export const revalidate = 86400
+
+// Render each page on its first visit, then serve it from cache.
+export async function generateStaticParams() {
+  return []
+}
+
 interface PageProps {
   params: Promise<{ type: string }>
 }
@@ -101,6 +110,7 @@ export default async function GrantsByTypePage({ params }: PageProps) {
         <div className="mt-6 text-center">
           <Link
             href={`/search?types=${type}`}
+            prefetch={false}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80"
           >
             View all {totalCount.toLocaleString()} opportunities

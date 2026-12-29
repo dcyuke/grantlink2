@@ -1,5 +1,4 @@
 import { OpportunityCard } from '@/components/opportunity/opportunity-card'
-import { OpportunityGridSkeleton } from '@/components/opportunity/opportunity-card-skeleton'
 import type { OpportunityListItem } from '@/types/opportunity'
 import { Sparkles, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
@@ -9,7 +8,7 @@ interface RecentlyAddedProps {
 }
 
 export function RecentlyAddedSection({ opportunities }: RecentlyAddedProps) {
-  const isEmpty = opportunities.length === 0
+  if (opportunities.length === 0) return null
 
   return (
     <section className="py-16">
@@ -28,6 +27,7 @@ export function RecentlyAddedSection({ opportunities }: RecentlyAddedProps) {
           </div>
           <Link
             href="/search?newThisWeek=true"
+            prefetch={false}
             className="hidden items-center gap-1 text-sm font-medium text-primary transition-colors hover:text-primary/80 md:flex"
           >
             View all
@@ -35,19 +35,16 @@ export function RecentlyAddedSection({ opportunities }: RecentlyAddedProps) {
           </Link>
         </div>
 
-        {isEmpty ? (
-          <OpportunityGridSkeleton count={3} />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {opportunities.map((opp) => (
-              <OpportunityCard key={opp.id} opportunity={opp} />
-            ))}
-          </div>
-        )}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {opportunities.map((opp) => (
+            <OpportunityCard key={opp.id} opportunity={opp} />
+          ))}
+        </div>
 
         <div className="mt-6 text-center md:hidden">
           <Link
             href="/search?newThisWeek=true"
+            prefetch={false}
             className="inline-flex items-center gap-1 text-sm font-medium text-primary"
           >
             View all new opportunities

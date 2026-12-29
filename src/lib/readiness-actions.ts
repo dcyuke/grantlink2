@@ -86,12 +86,7 @@ export const READINESS_ACTIONS: ReadinessAction[] = [
   {
     questionId: 'impact',
     category: 'Impact Measurement',
-    primaryAction: {
-      label: 'Set Up Impact Tracking',
-      href: '/impact/setup',
-      description: 'Choose your issue area and start tracking metrics in minutes.',
-      estimatedMinutes: 10,
-    },
+    primaryAction: null,
     externalResource: {
       label: 'Measuring Outcomes Guide',
       href: 'https://learning.candid.org/resources/knowledge-base/measuring-and-reporting-results/',
@@ -161,12 +156,7 @@ export const READINESS_ACTIONS: ReadinessAction[] = [
   {
     questionId: 'storytelling',
     category: 'Communications',
-    primaryAction: {
-      label: 'Create an Impact Report',
-      href: '/impact/report',
-      description: 'Generate a funder-ready report from your impact data.',
-      estimatedMinutes: 15,
-    },
+    primaryAction: null,
     externalResource: {
       label: 'Storytelling for Nonprofits',
       href: 'https://learning.candid.org/resources/knowledge-base/communicating-with-funders/',

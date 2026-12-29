@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { refreshPublicPages } from '@/lib/revalidate'
 import { runScraper, closeExpiredOpportunities, markClosingSoon } from '@/lib/scraper'
 import { fetchGrantsGov } from '@/lib/scraper/grants-gov'
 import { rotateFeaturedOpportunities } from '@/lib/scraper/rotate-featured'
@@ -51,9 +52,15 @@ async function handleScrape(request: Request) {
     console.log('[Cron] Rotating featured opportunities...')
     const featuredResults = await rotateFeaturedOpportunities()
 
+    // Refresh cached pages now: link checking is slow and could hit the time limit
+    refreshPublicPages()
+
     // 6. Validate application links — remove dead/stale opportunities
     console.log('[Cron] Validating opportunity links...')
     const linkResults = await validateOpportunityLinks()
+
+    // Refresh again so opportunities with dead links drop off the site
+    if (linkResults.dead > 0) refreshPublicPages()
 
     const duration = ((Date.now() - startTime) / 1000).toFixed(1)
 

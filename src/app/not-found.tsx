@@ -43,7 +43,7 @@ export default function NotFound() {
           </Link>
         </Button>
         <Button asChild>
-          <Link href="/search">
+          <Link href="/search" prefetch={false}>
             <Search className="mr-2 h-4 w-4" />
             Browse Opportunities
           </Link>

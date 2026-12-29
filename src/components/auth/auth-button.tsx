@@ -47,10 +47,10 @@ export function AuthButton() {
     return (
       <div className="flex items-center gap-2">
         <Button asChild size="sm" variant="ghost" className="text-muted-foreground">
-          <Link href="/login">Log in</Link>
+          <Link href="/login" prefetch={false}>Log in</Link>
         </Button>
         <Button asChild size="sm">
-          <Link href="/login?mode=signup">Sign up</Link>
+          <Link href="/login?mode=signup" prefetch={false}>Sign up</Link>
         </Button>
       </div>
     )
@@ -78,6 +78,7 @@ export function AuthButton() {
             </p>
             <Link
               href="/dashboard"
+              prefetch={false}
               onClick={() => setMenuOpen(false)}
               className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted"
             >

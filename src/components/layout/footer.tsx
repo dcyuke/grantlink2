@@ -15,7 +15,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-footer-muted">
-              Connected tools that help small nonprofits find funding, prove impact, and focus on what matters most.
+              Free grant search for small and mid-sized nonprofits.
             </p>
           </div>
 
@@ -24,8 +24,8 @@ export function Footer() {
             <h3 className="mb-4 text-xs font-medium tracking-widest uppercase text-footer-muted/70">Find Funding</h3>
             <ul className="space-y-2.5">
               <li>
-                <Link href="/search" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
-                  Browse All Grants
+                <Link href="/search" prefetch={false} className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
+                  Find Grants
                 </Link>
               </li>
               <li>
@@ -34,7 +34,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/search?firstTimeFriendly=true" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
+                <Link href="/search?firstTimeFriendly=true" prefetch={false} className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
                   First-Time Friendly
                 </Link>
               </li>
@@ -56,17 +56,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/impact" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
-                  Impact Dashboard
-                </Link>
-              </li>
-              <li>
-                <Link href="/impact/evaluation" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
-                  M&E Plan Builder
-                </Link>
-              </li>
-              <li>
-                <Link href="/dashboard" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
+                <Link href="/dashboard" prefetch={false} className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
                   My Dashboard
                 </Link>
               </li>

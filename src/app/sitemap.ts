@@ -1,12 +1,16 @@
 import type { MetadataRoute } from 'next'
-import { getAllOpportunities, getAllFunderSlugs } from '@/lib/data'
+import { getOpenOpportunities, getAllFunderSlugs } from '@/lib/data'
 import { FOCUS_AREAS, OPPORTUNITY_TYPE_LABELS } from '@/lib/constants'
+
+// Cache this for a day instead of rendering it on every request. The daily
+// scrape and admin approvals refresh it sooner (see lib/revalidate.ts).
+export const revalidate = 86400
 
 const BASE_URL = 'https://grantlink.org'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [opportunities, funderSlugs] = await Promise.all([
-    getAllOpportunities(),
+    getOpenOpportunities(),
     getAllFunderSlugs(),
   ])
 

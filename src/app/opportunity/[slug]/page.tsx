@@ -11,8 +11,9 @@ import { OpportunityCard } from '@/components/opportunity/opportunity-card'
 import { AddToCalendar } from '@/components/opportunity/add-to-calendar'
 import { safeJsonLd } from '@/lib/safe-json-ld'
 import { ShareButton } from '@/components/opportunity/share-button'
+import { BookmarkButton } from '@/components/opportunity/bookmark-button'
 import { getOpportunityBySlug, searchOpportunities } from '@/lib/data'
-import { formatAmountRange, isFirstTimeFriendly } from '@/lib/utils'
+import { formatAmountRange, isFirstTimeFriendly, isOpenForApplications } from '@/lib/utils'
 import {
   OPPORTUNITY_TYPE_LABELS,
   FUNDER_TYPE_LABELS,
@@ -34,6 +35,15 @@ import {
   Globe,
 } from 'lucide-react'
 import type { Metadata } from 'next'
+
+// Cache this for a day instead of rendering it on every request. The daily
+// scrape and admin approvals refresh it sooner (see lib/revalidate.ts).
+export const revalidate = 86400
+
+// Render each page on its first visit, then serve it from cache.
+export async function generateStaticParams() {
+  return []
+}
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -71,6 +81,14 @@ export default async function OpportunityPage({ params }: PageProps) {
   const { slug } = await params
   const opp = await getOpportunityBySlug(slug)
   if (!opp) notFound()
+
+  const isOpen = isOpenForApplications(opp)
+
+  // Federal summaries are the opening of the description: don't show both
+  const summaryRepeatsDescription = !!(
+    opp.summary &&
+    opp.description?.replace(/\s+/g, ' ').startsWith(opp.summary.replace(/\u2026$/, ''))
+  )
 
   const amount = formatAmountRange(opp.amount_min, opp.amount_max, opp.amount_exact, opp.amount_display)
 
@@ -129,7 +147,7 @@ export default async function OpportunityPage({ params }: PageProps) {
           Home
         </Link>
         <span>/</span>
-        <Link href="/search" className="transition-colors hover:text-foreground">
+        <Link href="/search" prefetch={false} className="transition-colors hover:text-foreground">
           Search
         </Link>
         <span>/</span>
@@ -227,9 +245,11 @@ export default async function OpportunityPage({ params }: PageProps) {
           {opp.summary && (
             <section className="mb-8">
               <h2 className="mb-3 text-lg font-semibold text-foreground">About This Opportunity</h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">{opp.summary}</p>
+              {!summaryRepeatsDescription && (
+                <p className="mb-3 text-sm leading-relaxed text-muted-foreground">{opp.summary}</p>
+              )}
               {opp.description && (
-                <div className="mt-3 text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
+                <div className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
                   {opp.description}
                 </div>
               )}
@@ -357,7 +377,17 @@ export default async function OpportunityPage({ params }: PageProps) {
         <aside className="w-full shrink-0 lg:w-80">
           <div className="sticky top-20 space-y-4">
             {/* Apply CTA */}
-            {opp.application_url && (
+            {!isOpen && (
+              <div className="rounded-lg border border-border bg-muted/40 p-4 text-center">
+                <p className="text-sm font-semibold text-foreground">This grant has closed</p>
+                <Button asChild className="mt-3 w-full">
+                  <Link href="/search" prefetch={false}>
+                    Find open grants
+                  </Link>
+                </Button>
+              </div>
+            )}
+            {isOpen && opp.application_url && (
               <Button asChild size="lg" className="w-full text-base">
                 <a href={opp.application_url} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="mr-2 h-4 w-4" />
@@ -365,6 +395,8 @@ export default async function OpportunityPage({ params }: PageProps) {
                 </a>
               </Button>
             )}
+
+            {isOpen && <BookmarkButton opportunityId={opp.id} labeled />}
 
             {/* Verification disclaimer */}
             <div className="rounded-lg border border-amber-200/60 bg-amber-50/50 px-3 py-2.5 text-center">
@@ -375,7 +407,7 @@ export default async function OpportunityPage({ params }: PageProps) {
             </div>
 
             {/* Add to Calendar */}
-            {opp.deadline_date && (
+            {isOpen && opp.deadline_date && (
               <div className="flex justify-center">
                 <AddToCalendar
                   title={opp.title}
@@ -444,6 +476,7 @@ export default async function OpportunityPage({ params }: PageProps) {
             {/* Back to search */}
             <Link
               href="/search"
+              prefetch={false}
               className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />

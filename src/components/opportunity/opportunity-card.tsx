@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { DeadlineBadge } from './deadline-badge'
+import { BookmarkButton } from './bookmark-button'
 import { FitBadge } from '@/components/search/fit-badge'
 import { formatAmountRange, isWithinLastWeek, isFirstTimeFriendly } from '@/lib/utils'
 import { OPPORTUNITY_TYPE_LABELS } from '@/lib/constants'
@@ -57,6 +58,7 @@ export function OpportunityCard({ opportunity, fitScore }: OpportunityCardProps)
               deadlineType={opportunity.deadline_type}
               deadlineDisplay={opportunity.deadline_display}
             />
+            <BookmarkButton opportunityId={opportunity.id} />
           </div>
         </div>
 

@@ -120,7 +120,7 @@ export function KanbanBoard() {
           Start tracking your grant applications by saving an opportunity and adding it to your tracker.
         </p>
         <Button asChild>
-          <Link href="/search">
+          <Link href="/search" prefetch={false}>
             <Search className="mr-2 h-4 w-4" />
             Find Grants
           </Link>

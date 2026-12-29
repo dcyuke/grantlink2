@@ -87,7 +87,7 @@ export default async function SavedGrantsPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="mb-6 flex items-center gap-3">
-        <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
+        <Link href="/dashboard" prefetch={false} className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
@@ -112,7 +112,7 @@ export default async function SavedGrantsPage() {
             Browse opportunities and click the bookmark icon to save grants you&apos;re interested in.
           </p>
           <Button asChild>
-            <Link href="/search">
+            <Link href="/search" prefetch={false}>
               <Search className="mr-2 h-4 w-4" />
               Browse Opportunities
             </Link>

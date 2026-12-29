@@ -84,14 +84,14 @@ export function Header() {
         <nav className="hidden items-center md:flex">
           <div className="flex items-center gap-1 rounded-full border border-border/30 bg-muted/50 px-1.5 py-1">
             {[
-              { href: '/search', label: 'Browse Grants' },
+              { href: '/search', label: 'Find Grants' },
               { href: '/partners', label: 'Funders' },
               { href: '/readiness', label: 'Grant Readiness' },
-              { href: '/impact', label: 'Impact Data' },
             ].map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === '/search' ? false : undefined}
                 className="rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-primary/5 hover:text-foreground"
               >
                 {item.label}
@@ -130,10 +130,11 @@ export function Header() {
           <nav className="container mx-auto flex flex-col gap-1 px-4 py-3">
             <Link
               href="/search"
+              prefetch={false}
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={() => setMobileMenuOpen(false)}
             >
-              Browse Grants
+              Find Grants
             </Link>
             <Link
               href="/partners"
@@ -150,13 +151,6 @@ export function Header() {
               Grant Readiness Assessment
             </Link>
             <Link
-              href="/impact"
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Impact Data
-            </Link>
-            <Link
               href="/organization"
               className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={() => setMobileMenuOpen(false)}
@@ -166,6 +160,7 @@ export function Header() {
             </Link>
             <Link
               href="/dashboard"
+              prefetch={false}
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={() => setMobileMenuOpen(false)}
             >

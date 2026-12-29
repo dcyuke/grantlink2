@@ -19,6 +19,15 @@ import {
 import type { Metadata } from 'next'
 import type { FunderType } from '@/types/opportunity'
 
+// Cache this for a day instead of rendering it on every request. The daily
+// scrape and admin approvals refresh it sooner (see lib/revalidate.ts).
+export const revalidate = 86400
+
+// Render each page on its first visit, then serve it from cache.
+export async function generateStaticParams() {
+  return []
+}
+
 interface PageProps {
   params: Promise<{ slug: string }>
 }
@@ -83,7 +92,7 @@ export default async function FunderPage({ params }: PageProps) {
           Home
         </Link>
         <span>/</span>
-        <Link href="/search" className="transition-colors hover:text-foreground">
+        <Link href="/search" prefetch={false} className="transition-colors hover:text-foreground">
           Search
         </Link>
         <span>/</span>
@@ -132,6 +141,7 @@ export default async function FunderPage({ params }: PageProps) {
               </p>
               <Link
                 href="/search"
+                prefetch={false}
                 className="mt-3 inline-block text-sm font-medium text-primary hover:text-primary/80"
               >
                 Browse all opportunities
@@ -205,6 +215,7 @@ export default async function FunderPage({ params }: PageProps) {
 
             <Link
               href="/search"
+              prefetch={false}
               className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />

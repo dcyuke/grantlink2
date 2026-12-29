@@ -3,6 +3,9 @@ import { daysUntil, getDeadlineUrgency } from '@/lib/utils'
 import { Clock, RotateCw } from 'lucide-react'
 import type { DeadlineType } from '@/types/opportunity'
 
+// Open-ended federal programs are listed with deadlines decades away
+const PLACEHOLDER_DEADLINE_DAYS = 5 * 365
+
 interface DeadlineBadgeProps {
   deadlineDate: string | null
   deadlineType: DeadlineType
@@ -72,7 +75,9 @@ export function DeadlineBadge({
         ? 'Due today'
         : days === 1
           ? '1 day left'
-          : `${days} days left`
+          : days > PLACEHOLDER_DEADLINE_DAYS
+            ? 'No set deadline'
+            : `${days} days left`
       : deadlineDisplay || 'Deadline TBD'
 
   return (

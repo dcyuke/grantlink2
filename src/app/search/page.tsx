@@ -15,9 +15,10 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Search Funding Opportunities',
+  title: 'Search Open Grants for Nonprofits',
   description:
-    'Browse and filter thousands of grants, fellowships, prizes, and funding opportunities for nonprofits and social enterprises.',
+    'Search and filter open grants, fellowships, prizes, and corporate giving programs for nonprofits. Free, and updated daily.',
+  alternates: { canonical: '/search' },
 }
 
 interface SearchPageProps {
@@ -142,7 +143,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               </Suspense>
               <p className="text-sm text-muted-foreground">
                 <span className="font-semibold text-foreground">{totalCount.toLocaleString()}</span>{' '}
-                {totalCount === 1 ? 'opportunity' : 'opportunities'} found
+                open {totalCount === 1 ? 'opportunity' : 'opportunities'} found
               </p>
             </div>
             <Suspense fallback={null}>
@@ -166,6 +167,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                   <Link
                     key={col.label}
                     href={col.href}
+                    prefetch={false}
                     className="flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-card p-4 text-center transition-all hover:border-primary/30 hover:shadow-md"
                   >
                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
@@ -179,6 +181,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
               <Link
                 href="/search"
+                prefetch={false}
                 className="mt-6 text-sm font-medium text-primary transition-colors hover:text-primary/80"
               >
                 Clear all filters
@@ -236,6 +239,7 @@ function Pagination({
       {currentPage > 1 && (
         <Link
           href={buildPageUrl(currentPage - 1)}
+          prefetch={false}
           className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted"
         >
           Previous
@@ -250,6 +254,7 @@ function Pagination({
           <Link
             key={p}
             href={buildPageUrl(p)}
+            prefetch={false}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
               p === currentPage
                 ? 'bg-primary text-primary-foreground'
@@ -263,6 +268,7 @@ function Pagination({
       {currentPage < totalPages && (
         <Link
           href={buildPageUrl(currentPage + 1)}
+          prefetch={false}
           className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted"
         >
           Next

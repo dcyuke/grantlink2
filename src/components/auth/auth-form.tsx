@@ -184,14 +184,14 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
       {mode === 'signup' ? (
         <p className="mt-4 text-center text-sm text-muted-foreground">
           Already have an account?{' '}
-          <Link href="/login" className="font-medium text-primary hover:text-primary/80">
+          <Link href="/login" prefetch={false} className="font-medium text-primary hover:text-primary/80">
             Log in
           </Link>
         </p>
       ) : (
         <p className="mt-4 text-center text-sm text-muted-foreground">
           New to GrantLink?{' '}
-          <Link href="/login?mode=signup" className="font-medium text-primary hover:text-primary/80">
+          <Link href="/login?mode=signup" prefetch={false} className="font-medium text-primary hover:text-primary/80">
             Create an account
           </Link>
         </p>
