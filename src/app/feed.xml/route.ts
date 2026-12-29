@@ -1,4 +1,4 @@
-import { getAllOpportunities } from '@/lib/data'
+import { getOpenOpportunities } from '@/lib/data'
 
 // Cache this for a day instead of rendering it on every request. The daily
 // scrape and admin approvals refresh it sooner (see lib/revalidate.ts).
@@ -14,7 +14,7 @@ function escapeXml(str: string): string {
 }
 
 export async function GET() {
-  const all = await getAllOpportunities()
+  const all = await getOpenOpportunities()
 
   // Sort by created_at descending (newest first), take top 50
   const recent = [...all]

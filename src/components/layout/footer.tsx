@@ -15,7 +15,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-footer-muted">
-              Connected tools that help small nonprofits find funding, prove impact, and focus on what matters most.
+              Free grant search for small and mid-sized nonprofits.
             </p>
           </div>
 
@@ -25,7 +25,7 @@ export function Footer() {
             <ul className="space-y-2.5">
               <li>
                 <Link href="/search" prefetch={false} className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
-                  Browse All Grants
+                  Find Grants
                 </Link>
               </li>
               <li>
@@ -53,16 +53,6 @@ export function Footer() {
               <li>
                 <Link href="/organization" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
                   Organization Profile
-                </Link>
-              </li>
-              <li>
-                <Link href="/impact" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
-                  Impact Dashboard
-                </Link>
-              </li>
-              <li>
-                <Link href="/impact/evaluation" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
-                  M&E Plan Builder
                 </Link>
               </li>
               <li>

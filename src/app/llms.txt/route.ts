@@ -23,7 +23,6 @@ https://grantlink.org
 - /grants-by-type/{type} — Opportunities filtered by type (grant, fellowship, prize, etc.)
 - /about — About GrantLink
 - /submit — Submit a new funding opportunity
-- /impact — Impact measurement tools for nonprofits
 - /readiness — Grant readiness assessment
 - /partners — Corporate partnership matching
 

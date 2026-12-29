@@ -25,7 +25,7 @@ const SITE_DESCRIPTION =
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "GrantLink - Grants, Impact Data, Readiness Tools, and More",
+    default: "GrantLink - Find Grants for Your Nonprofit",
     template: "%s | GrantLink",
   },
   description: SITE_DESCRIPTION,
@@ -48,16 +48,13 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: SITE_URL,
     siteName: "GrantLink",
-    title: "GrantLink - Grants, Impact Data, Readiness Tools, and More",
+    title: "GrantLink - Find Grants for Your Nonprofit",
     description: SITE_DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "GrantLink - Grants, Impact Data, Readiness Tools, and More",
+    title: "GrantLink - Find Grants for Your Nonprofit",
     description: SITE_DESCRIPTION,
-  },
-  alternates: {
-    canonical: SITE_URL,
   },
 }
 

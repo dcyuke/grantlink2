@@ -118,3 +118,44 @@ export function slugify(text: string): string {
     .replace(/-+/g, '-')
     .trim()
 }
+
+/**
+ * True if a grant can still be applied for: not marked closed, and its
+ * deadline (if it has a fixed one) hasn't passed.
+ */
+export function isOpenForApplications(opp: {
+  status: string
+  deadline_type: string
+  deadline_date: string | null
+}): boolean {
+  if (opp.status === 'closed') return false
+  if (opp.deadline_type === 'rolling' || opp.deadline_type === 'continuous') return true
+  if (!opp.deadline_date) return true
+  return opp.deadline_date.slice(0, 10) >= new Date().toISOString().slice(0, 10)
+}
+
+const HTML_ENTITIES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  ndash: '\u2013', mdash: '\u2014', hellip: '\u2026', bull: '\u2022',
+  lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d',
+  uuml: '\u00fc', ouml: '\u00f6', auml: '\u00e4', eacute: '\u00e9',
+  egrave: '\u00e8', aacute: '\u00e1', iacute: '\u00ed', oacute: '\u00f3',
+  uacute: '\u00fa', ntilde: '\u00f1', ccedil: '\u00e7',
+}
+
+/**
+ * Turn HTML entities from source sites ("&ndash;", "&#8203;") into plain text.
+ * The result is still untrusted text: render it as text, never as HTML.
+ */
+export function decodeEntities(text: string): string {
+  return text
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code: string) => {
+      if (code[0] !== '#') return HTML_ENTITIES[code.toLowerCase()] ?? match
+      const n = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10)
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : match
+    })
+    .replace(/\u200b/g, '')
+    .replace(/[\u00a0\u202f]/g, ' ')
+    .replace(/ {2,}/g, ' ')
+    .trim()
+}

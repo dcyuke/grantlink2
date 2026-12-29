@@ -15,9 +15,10 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Search Funding Opportunities',
+  title: 'Search Open Grants for Nonprofits',
   description:
-    'Browse and filter thousands of grants, fellowships, prizes, and funding opportunities for nonprofits and social enterprises.',
+    'Search and filter open grants, fellowships, prizes, and corporate giving programs for nonprofits. Free, and updated daily.',
+  alternates: { canonical: '/search' },
 }
 
 interface SearchPageProps {
@@ -142,7 +143,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               </Suspense>
               <p className="text-sm text-muted-foreground">
                 <span className="font-semibold text-foreground">{totalCount.toLocaleString()}</span>{' '}
-                {totalCount === 1 ? 'opportunity' : 'opportunities'} found
+                open {totalCount === 1 ? 'opportunity' : 'opportunities'} found
               </p>
             </div>
             <Suspense fallback={null}>

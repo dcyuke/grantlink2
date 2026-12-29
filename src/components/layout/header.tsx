@@ -84,10 +84,9 @@ export function Header() {
         <nav className="hidden items-center md:flex">
           <div className="flex items-center gap-1 rounded-full border border-border/30 bg-muted/50 px-1.5 py-1">
             {[
-              { href: '/search', label: 'Browse Grants' },
+              { href: '/search', label: 'Find Grants' },
               { href: '/partners', label: 'Funders' },
               { href: '/readiness', label: 'Grant Readiness' },
-              { href: '/impact', label: 'Impact Data' },
             ].map((item) => (
               <Link
                 key={item.href}
@@ -135,7 +134,7 @@ export function Header() {
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={() => setMobileMenuOpen(false)}
             >
-              Browse Grants
+              Find Grants
             </Link>
             <Link
               href="/partners"
@@ -150,13 +149,6 @@ export function Header() {
               onClick={() => setMobileMenuOpen(false)}
             >
               Grant Readiness Assessment
-            </Link>
-            <Link
-              href="/impact"
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Impact Data
             </Link>
             <Link
               href="/organization"

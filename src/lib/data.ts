@@ -1,6 +1,7 @@
 import type { OpportunityListItem, OpportunityDetail, FocusArea, FunderDetail, FunderType } from '@/types/opportunity'
 import { unstable_cache } from 'next/cache'
 import { createPublicClient } from '@/lib/supabase/public'
+import { decodeEntities, isOpenForApplications } from '@/lib/utils'
 
 // This module provides data access functions powered by Supabase.
 
@@ -51,7 +52,7 @@ export async function getFunderBySlug(slug: string): Promise<{
 
   const funder = data as FunderDetail
   const allOpps = await fetchAllOpportunityListItems()
-  const opportunities = allOpps.filter((opp) => opp.funder_slug === slug)
+  const opportunities = allOpps.filter((opp) => opp.funder_slug === slug && isOpenForApplications(opp))
 
   return { funder, opportunities }
 }
@@ -106,7 +107,7 @@ async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListIt
     return {
       id: row.id as string,
       slug: row.slug as string,
-      title: row.title as string,
+      title: decodeEntities(row.title as string),
       summary: row.summary as string | null,
       opportunity_type: row.opportunity_type as OpportunityListItem['opportunity_type'],
       status: row.status as OpportunityListItem['status'],
@@ -137,12 +138,14 @@ async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListIt
 }
 
 export async function getFeaturedOpportunities(): Promise<OpportunityListItem[]> {
-  const all = await fetchAllOpportunityListItems()
+  const all = await getOpenOpportunities()
   return all.filter((opp) => opp.is_featured).slice(0, 6)
 }
 
-export async function getAllOpportunities(): Promise<OpportunityListItem[]> {
-  return fetchAllOpportunityListItems()
+/** Every grant that can still be applied for. */
+export async function getOpenOpportunities(): Promise<OpportunityListItem[]> {
+  const all = await fetchAllOpportunityListItems()
+  return all.filter(isOpenForApplications)
 }
 
 export interface SearchFilters {
@@ -170,8 +173,8 @@ export async function searchOpportunities(filters: SearchFilters): Promise<{
   page: number
   pageSize: number
 }> {
-  const all = await fetchAllOpportunityListItems()
-  let results = [...all]
+  // Expired grants keep their own page but never show up in search
+  let results = await getOpenOpportunities()
 
   // Text search
   if (filters.q) {
@@ -354,7 +357,7 @@ export async function getOpportunityBySlug(slug: string): Promise<OpportunityDet
   return {
     id: data.id,
     slug: data.slug,
-    title: data.title,
+    title: decodeEntities(data.title),
     summary: data.summary ?? null,
     description: data.description ?? null,
     opportunity_type: data.opportunity_type,
@@ -461,8 +464,8 @@ export async function getHomepageData(): Promise<HomepageData> {
   const supabase = createPublicClient()
 
   // Fetch opportunity items + funder data in parallel
-  const [allItems, fundersResult, topFundersResult, lastUpdatedResult] = await Promise.all([
-    fetchAllOpportunityListItems(),
+  const [openItems, fundersResult, topFundersResult, lastUpdatedResult] = await Promise.all([
+    getOpenOpportunities(),
     supabase.from('funders').select('id', { count: 'exact', head: true }).eq('is_verified', true),
     supabase
       .from('funders')
@@ -484,11 +487,11 @@ export async function getHomepageData(): Promise<HomepageData> {
   const now = new Date()
 
   // Featured (rotated daily by cron)
-  const featured = allItems.filter((opp) => opp.is_featured).slice(0, 6)
+  const featured = openItems.filter((opp) => opp.is_featured).slice(0, 6)
 
   // Closing soon — deadline within next 14 days, sorted soonest first
   const fourteenDays = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)
-  const closingSoon = allItems
+  const closingSoon = openItems
     .filter((opp) => {
       if (!opp.deadline_date) return false
       const d = new Date(opp.deadline_date)
@@ -499,14 +502,14 @@ export async function getHomepageData(): Promise<HomepageData> {
 
   // Recently added — last 7 days, newest first
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-  const recentlyAdded = allItems
+  const recentlyAdded = openItems
     .filter((opp) => new Date(opp.created_at) >= sevenDaysAgo)
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, 6)
 
   // Deadlines this month
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
-  const deadlinesThisMonth = allItems.filter((opp) => {
+  const deadlinesThisMonth = openItems.filter((opp) => {
     if (!opp.deadline_date) return false
     const d = new Date(opp.deadline_date)
     return d >= now && d <= endOfMonth && (opp.status === 'open' || opp.status === 'closing_soon')
@@ -514,7 +517,7 @@ export async function getHomepageData(): Promise<HomepageData> {
 
   // Total funding available (sum of max amounts, in cents)
   let totalCents = 0
-  for (const opp of allItems) {
+  for (const opp of openItems) {
     const amt = opp.amount_max ?? opp.amount_exact ?? 0
     if (amt > 0) totalCents += amt
   }
@@ -526,7 +529,7 @@ export async function getHomepageData(): Promise<HomepageData> {
     featured,
     closingSoon,
     recentlyAdded,
-    opportunityCount: allItems.length,
+    opportunityCount: openItems.length,
     funderCount: fundersResult.count ?? 0,
     totalFundingDisplay: formatFundingTotal(totalCents),
     deadlinesThisMonth,

@@ -5,7 +5,6 @@ import Link from 'next/link'
 import {
   Building2,
   Search,
-  BarChart3,
   ClipboardCheck,
   CheckCircle2,
   Circle,
@@ -13,7 +12,6 @@ import {
   ChevronUp,
 } from 'lucide-react'
 import { getOrgProfile } from '@/lib/org-profile-storage'
-import { getImpactConfig } from '@/lib/impact-storage'
 import { getLatestResult } from '@/lib/readiness-storage'
 
 interface ChecklistItem {
@@ -56,16 +54,6 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
     icon: ClipboardCheck,
     check: () => {
       return localStorage.getItem('gl_readiness_completed') === 'true'
-    },
-  },
-  {
-    id: 'impact-setup',
-    title: 'Set up impact tracking',
-    description: 'Choose your issue area and metrics to start measuring outcomes.',
-    href: '/impact/setup',
-    icon: BarChart3,
-    check: () => {
-      return getImpactConfig() !== null
     },
   },
 ]

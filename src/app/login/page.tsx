@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </h1>
           <p className="text-sm text-muted-foreground">
             {isSignup
-              ? 'Join thousands of small and mid-sized nonprofits using GrantLink.'
+              ? 'Save the grants that fit your nonprofit and pick up where you left off.'
               : 'Log in to save grants, track applications, and get personalized alerts.'}
           </p>
         </div>

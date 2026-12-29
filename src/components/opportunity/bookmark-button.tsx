@@ -3,10 +3,14 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Bookmark } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { createClient } from '@/lib/supabase/client'
 
 interface BookmarkButtonProps {
   opportunityId: string
   className?: string
+  /** Full-width button with a text label, for the grant page */
+  labeled?: boolean
 }
 
 // Global cache of saved IDs to avoid redundant fetches
@@ -17,12 +21,20 @@ async function fetchSavedIds(): Promise<Set<string>> {
   if (savedIdsCache) return savedIdsCache
 
   if (!fetchPromise) {
-    fetchPromise = fetch('/api/saved')
-      .then((res) => res.json())
-      .then((data) => {
-        savedIdsCache = new Set(
+    // Reads the session from the browser, so signed-out visitors (almost
+    // everyone) never trigger a server call just to show an empty bookmark.
+    fetchPromise = createClient()
+      .auth.getSession()
+      .then(async ({ data: { session } }) => {
+        if (!session) return new Set<string>()
+        const res = await fetch('/api/saved')
+        const data = await res.json()
+        return new Set<string>(
           (data.saved ?? []).map((s: { opportunity_id: string }) => s.opportunity_id)
         )
+      })
+      .then((ids) => {
+        savedIdsCache = ids
       })
       .catch(() => {
         savedIdsCache = new Set()
@@ -40,7 +52,7 @@ function invalidateCache() {
   savedIdsCache = null
 }
 
-export function BookmarkButton({ opportunityId, className }: BookmarkButtonProps) {
+export function BookmarkButton({ opportunityId, className, labeled }: BookmarkButtonProps) {
   const [isSaved, setIsSaved] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -67,9 +79,12 @@ export function BookmarkButton({ opportunityId, className }: BookmarkButtonProps
 
         if (res.status === 401) {
           // Not logged in — redirect to login
-          window.location.href = '/login?redirect=/search'
+          const returnTo = window.location.pathname + window.location.search
+          window.location.href = `/login?redirect=${encodeURIComponent(returnTo)}`
           return
         }
+
+        if (!res.ok) return
 
         const data = await res.json()
         setIsSaved(data.saved)
@@ -82,6 +97,23 @@ export function BookmarkButton({ opportunityId, className }: BookmarkButtonProps
     },
     [isSaved, opportunityId]
   )
+
+  if (labeled) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        onClick={toggle}
+        disabled={loading}
+        aria-pressed={isSaved}
+        className={cn('w-full', className)}
+      >
+        <Bookmark className={cn('mr-2 h-4 w-4', isSaved && 'fill-current text-amber-600')} />
+        {isSaved ? 'Saved' : 'Save Grant'}
+      </Button>
+    )
+  }
 
   return (
     <button

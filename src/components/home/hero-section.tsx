@@ -2,25 +2,17 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  Search,
-  CalendarClock,
-  BarChart3,
-  Building2,
-  ClipboardCheck,
-  Handshake,
-  ArrowRight,
-} from 'lucide-react'
+import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 
 const QUICK_FILTERS = [
-  { label: 'Grants', param: 'types=grant' },
-  { label: 'Fellowships', param: 'types=fellowship' },
-  { label: 'Prizes', param: 'types=prize,competition' },
+  { label: 'Closing Soon', param: 'deadline=30days&sort=deadline_asc' },
+  { label: 'New This Week', param: 'newThisWeek=true' },
+  { label: 'Rolling Deadlines', param: 'deadline=rolling' },
   { label: 'Corporate Giving', param: 'types=corporate_giving' },
-  { label: 'Impact Investment', param: 'types=impact_investment' },
-  { label: 'Accelerators', param: 'types=accelerator' },
+  { label: 'Education', param: 'focusAreas=education' },
+  { label: 'Environment', param: 'focusAreas=environment' },
 ]
 
 const SEARCH_EGGS: Record<string, string> = {
@@ -32,44 +24,11 @@ const SEARCH_EGGS: Record<string, string> = {
   'the answer': "42. But also, try searching for 'education'.",
 }
 
-const TOOL_CARDS = [
-  {
-    icon: Search,
-    title: 'Find Funding',
-    desc: 'Grants, fellowships, and corporate giving for smaller orgs',
-    href: '/search',
-  },
-  {
-    icon: BarChart3,
-    title: 'Measure Impact',
-    desc: 'Simple metrics and funder-ready reports',
-    href: '/impact',
-  },
-  {
-    icon: ClipboardCheck,
-    title: 'Grant Readiness Assessment',
-    desc: 'See if your org is ready to apply for grants',
-    href: '/readiness',
-  },
-  {
-    icon: Handshake,
-    title: 'Match Partners',
-    desc: 'Corporate funders who support smaller nonprofits',
-    href: '/partners',
-  },
-  {
-    icon: Building2,
-    title: 'Org Profile',
-    desc: 'One profile that connects every tool you need',
-    href: '/organization',
-  },
-]
-
 interface HeroSectionProps {
-  deadlinesThisMonth?: number
+  opportunityCount: number
 }
 
-export function HeroSection({ deadlinesThisMonth }: HeroSectionProps) {
+export function HeroSection({ opportunityCount }: HeroSectionProps) {
   const [query, setQuery] = useState('')
   const [secretMessage, setSecretMessage] = useState<string | null>(null)
   const router = useRouter()
@@ -102,7 +61,7 @@ export function HeroSection({ deadlinesThisMonth }: HeroSectionProps) {
         <div className="absolute -bottom-40 left-1/3 h-[400px] w-[400px] rounded-full bg-[oklch(0.82_0.05_130_/_0.20)] blur-[118px] will-change-transform animate-blob-drift animation-delay-400" />
       </div>
 
-      <div className="relative container mx-auto px-4 pb-16 pt-24 md:pb-28 md:pt-32">
+      <div className="relative container mx-auto px-4 pb-14 pt-16 md:pb-20 md:pt-20">
         {/* Large serif display heading */}
         <div className="mx-auto max-w-4xl text-center">
           <div className="mb-8 inline-block rounded-full border border-hero-border bg-hero-card/50 px-5 py-2 backdrop-blur-sm">
@@ -112,23 +71,13 @@ export function HeroSection({ deadlinesThisMonth }: HeroSectionProps) {
           </div>
 
           <h1 className="mb-6 font-serif text-5xl font-extrabold tracking-tight text-hero-fg sm:text-6xl md:text-7xl lg:text-[5.5rem] lg:leading-[1.05] animate-fade-in-up">
-            Your Mission.{' '}
-            <span className="text-primary">
-              One Platform.
-            </span>
+            Find grants for{' '}
+            <span className="text-primary">your nonprofit.</span>
           </h1>
 
           <p className="mx-auto mb-10 max-w-2xl text-lg leading-relaxed text-hero-muted md:text-xl animate-fade-in-up animation-delay-200">
-            Find the right grants, measure your impact, and build the case funders want to see — all in one place for small and mid-sized nonprofits.
+            Search {opportunityCount > 0 ? `${opportunityCount.toLocaleString()} open` : 'open'} grants, fellowships, and corporate giving programs. Free, and updated daily.
           </p>
-
-          {/* Deadline counter badge */}
-          {deadlinesThisMonth != null && deadlinesThisMonth > 0 && (
-            <div className="mb-8 inline-flex items-center gap-2 rounded-full bg-primary/15 px-4 py-1.5 text-sm font-medium text-primary">
-              <CalendarClock className="h-4 w-4" />
-              {deadlinesThisMonth} deadline{deadlinesThisMonth === 1 ? '' : 's'} closing this month
-            </div>
-          )}
 
           {/* Search bar — pill shape */}
           <form onSubmit={handleSearch} className="mx-auto mb-6 max-w-2xl animate-fade-in-up animation-delay-400">
@@ -156,7 +105,7 @@ export function HeroSection({ deadlinesThisMonth }: HeroSectionProps) {
           </form>
 
           {/* Quick filter pills */}
-          <div className="mb-16 flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <span className="text-sm text-hero-muted/60">Quick search:</span>
             {QUICK_FILTERS.map((filter) => (
               <Link
@@ -171,24 +120,6 @@ export function HeroSection({ deadlinesThisMonth }: HeroSectionProps) {
           </div>
         </div>
 
-        {/* Tool cards — minimal grid with thin top borders */}
-        <div className="mx-auto mt-20 max-w-5xl">
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-5">
-            {TOOL_CARDS.map((tool) => (
-              <Link
-                key={tool.title}
-                href={tool.href}
-                prefetch={tool.href.startsWith('/search') ? false : undefined}
-                className="group flex flex-col border-t border-hero-border pt-5"
-              >
-                <tool.icon className="mb-3 h-5 w-5 text-hero-muted transition-colors group-hover:text-primary" />
-                <h3 className="text-sm font-semibold text-hero-fg">{tool.title}</h3>
-                <p className="mt-1 text-[12px] leading-snug text-hero-muted">{tool.desc}</p>
-                <ArrowRight className="mt-3 h-3.5 w-3.5 text-hero-muted/30 transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
-              </Link>
-            ))}
-          </div>
-        </div>
       </div>
     </section>
   )

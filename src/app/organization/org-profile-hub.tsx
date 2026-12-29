@@ -13,8 +13,6 @@ import {
   CheckCircle2,
   ArrowRight,
   Search,
-  BarChart3,
-  FileText,
   Handshake,
   ClipboardCheck,
   Sparkles,
@@ -71,7 +69,6 @@ function emptyProfile(): OrgProfile {
 
 function ConnectedTools({ profile }: { profile: OrgProfile }) {
   const hasFocusAreas = (profile.focusAreas?.length ?? 0) > 0
-  const hasName = !!profile.name?.trim()
   const hasOrgType = !!profile.orgType
 
   const tools = [
@@ -84,27 +81,6 @@ function ConnectedTools({ profile }: { profile: OrgProfile }) {
         ? 'Fit scores active on search results'
         : 'Add org type to see fit scores',
       color: 'text-blue-600',
-    },
-    {
-      icon: BarChart3,
-      label: 'Impact Dashboard',
-      href: '/impact',
-      connected: hasName && hasFocusAreas,
-      desc:
-        hasName && hasFocusAreas
-          ? 'Org name and focus area connected'
-          : 'Add name and focus areas to connect',
-      color: 'text-emerald-600',
-    },
-    {
-      icon: FileText,
-      label: 'Reports',
-      href: '/impact/report',
-      connected: hasName,
-      desc: hasName
-        ? 'Org name auto-fills in reports'
-        : 'Add org name for report headers',
-      color: 'text-purple-600',
     },
     {
       icon: Handshake,
@@ -592,14 +568,6 @@ export function OrgProfileHub() {
                     >
                       <Search className="h-4 w-4 text-primary" />
                       Search grants with fit scoring
-                      <ArrowRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-                    </Link>
-                    <Link
-                      href="/impact"
-                      className="flex items-center gap-2 rounded-lg border border-border/30 p-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/30"
-                    >
-                      <BarChart3 className="h-4 w-4 text-primary" />
-                      Set up impact tracking
                       <ArrowRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
                     </Link>
                     <Link

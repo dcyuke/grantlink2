@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og'
 
-export const alt = 'GrantLink — Grants, Impact Data, Readiness Tools, and More'
+export const alt = 'GrantLink — Find Grants for Your Nonprofit'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
@@ -67,7 +67,7 @@ export default function Image() {
             marginBottom: 24,
           }}
         >
-          Your Mission. One Platform.
+          Find grants for your nonprofit.
         </div>
 
         {/* Subtitle */}
@@ -82,12 +82,12 @@ export default function Image() {
             marginBottom: 48,
           }}
         >
-          Find the right grants, measure your impact, and build the case funders want to see.
+          Open grants, fellowships, and corporate giving. Free, and updated daily.
         </div>
 
         {/* Feature pills */}
         <div style={{ display: 'flex', gap: 16 }}>
-          {['Grant Search', 'Impact Tools', 'Readiness Assessment'].map((label) => (
+          {['Grant Search', 'Funder Matching', 'Readiness Assessment'].map((label) => (
             <div
               key={label}
               style={{

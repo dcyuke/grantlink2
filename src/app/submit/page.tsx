@@ -29,7 +29,7 @@ export default function SubmitPage() {
           <p className="text-sm text-amber-800">
             <strong>How it works:</strong> Submit your opportunity below. Our team reviews
             every submission to ensure quality. Once approved, it will be published on GrantLink
-            and discoverable by thousands of mission-driven organizations.
+            and discoverable by nonprofits looking for funding.
           </p>
         </div>
 
