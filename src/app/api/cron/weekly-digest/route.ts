@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { FOCUS_AREAS } from '@/lib/constants'
-import { escapeHtml } from '@/lib/utils'
+import { isMedicalResearchGrant } from '@/lib/relevance'
+import { decodeEntities, escapeHtml } from '@/lib/utils'
 
 /**
  * Weekly digest cron: sends email alerts to all active subscribers
@@ -42,12 +43,12 @@ async function handleDigest(request: Request) {
     // 1. Fetch new opportunities from the last 7 days
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
-    const { data: newOpps, error: oppsError } = await supabase
+    const { data: addedOpps, error: oppsError } = await supabase
       .from('opportunities')
       .select(`
         id, slug, title, summary, opportunity_type, amount_display,
         deadline_display, deadline_date,
-        funders ( name ),
+        funders ( name, slug ),
         opportunity_focus_areas ( focus_areas ( slug, name ) )
       `)
       .eq('is_verified', true)
@@ -59,7 +60,14 @@ async function handleDigest(request: Request) {
       return NextResponse.json({ error: 'Failed to fetch opportunities' }, { status: 500 })
     }
 
-    if (!newOpps || newOpps.length === 0) {
+    const newOpps = (addedOpps ?? [])
+      .filter((opp) => {
+        const funder = opp.funders as unknown as { slug: string } | null
+        return !isMedicalResearchGrant({ title: opp.title, funderSlug: funder?.slug })
+      })
+      .map((opp) => ({ ...opp, title: decodeEntities(opp.title) }))
+
+    if (newOpps.length === 0) {
       console.log('[Weekly Digest] No new opportunities this week, skipping.')
       return NextResponse.json({ success: true, message: 'No new opportunities', emails_sent: 0 })
     }

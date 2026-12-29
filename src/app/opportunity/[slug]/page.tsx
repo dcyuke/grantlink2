@@ -84,6 +84,12 @@ export default async function OpportunityPage({ params }: PageProps) {
 
   const isOpen = isOpenForApplications(opp)
 
+  // Federal summaries are the opening of the description: don't show both
+  const summaryRepeatsDescription = !!(
+    opp.summary &&
+    opp.description?.replace(/\s+/g, ' ').startsWith(opp.summary.replace(/\u2026$/, ''))
+  )
+
   const amount = formatAmountRange(opp.amount_min, opp.amount_max, opp.amount_exact, opp.amount_display)
 
   // Fetch similar opportunities (same focus areas)
@@ -239,9 +245,11 @@ export default async function OpportunityPage({ params }: PageProps) {
           {opp.summary && (
             <section className="mb-8">
               <h2 className="mb-3 text-lg font-semibold text-foreground">About This Opportunity</h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">{opp.summary}</p>
+              {!summaryRepeatsDescription && (
+                <p className="mb-3 text-sm leading-relaxed text-muted-foreground">{opp.summary}</p>
+              )}
               {opp.description && (
-                <div className="mt-3 text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
+                <div className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
                   {opp.description}
                 </div>
               )}

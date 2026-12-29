@@ -1,4 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { isMedicalResearchGrant } from '@/lib/relevance'
+import { decodeEntities } from '@/lib/utils'
+import { fetchGrantsGovDetails } from './grants-gov-details'
 import crypto from 'crypto'
 
 /**
@@ -8,51 +11,38 @@ import crypto from 'crypto'
  */
 
 const GRANTS_GOV_API = 'https://api.grants.gov/v1/api/search2'
-const FETCH_OPPORTUNITY_API = 'https://api.grants.gov/v1/api/fetchOpportunity'
 
-// Map Grants.gov funding categories to our focus area slugs
+// More than any category holds, so useful listings aren't cut off
+const ROWS_PER_CATEGORY = 1000
+// Listings to fill in per run, to stay well inside the function time limit
+const MAX_DETAIL_BACKFILL = 80
+const DETAIL_BATCH_SIZE = 5
+
+// Grants.gov funding categories to fetch, and the focus areas they map to.
+// A listing in several categories gets the focus areas of the first one here.
 const CATEGORY_TO_FOCUS_AREA: Record<string, string[]> = {
-  'ACA': ['arts-culture'],           // Arts
-  'AG': ['food-agriculture'],        // Agriculture
-  'BC': ['economic-development'],    // Business and Commerce
-  'CD': ['community-development'],   // Community Development
-  'CP': ['civic-engagement'],        // Consumer Protection
-  'DPR': ['social-justice'],         // Disaster Prevention and Relief
   'ED': ['education'],               // Education
-  'ELT': ['workforce'],              // Employment, Labor and Training
-  'EN': ['environment'],             // Energy
-  'ENV': ['environment'],            // Environment
-  'FN': ['food-agriculture'],        // Food and Nutrition
   'HL': ['health'],                  // Health
+  'ENV': ['environment'],            // Environment
+  'AR': ['arts-culture'],            // Arts
+  'HU': ['arts-culture'],            // Humanities
   'HO': ['housing'],                 // Housing
-  'HU': ['social-justice'],          // Humanities
-  'IIJ': ['social-justice'],         // Income Security and Social Services
-  'IS': ['technology'],              // Information and Statistics
-  'ISS': ['international'],          // International
+  'FN': ['food-agriculture'],        // Food and Nutrition
+  'AG': ['food-agriculture'],        // Agriculture
+  'ISS': ['social-justice'],         // Income Security and Social Services
   'LJL': ['social-justice'],         // Law, Justice and Legal Services
+  'ELT': ['workforce'],              // Employment, Labor and Training
+  'CD': ['community-development'],   // Community Development
+  'DPR': ['community-development'],  // Disaster Prevention and Relief
+  'RD': ['economic-development'],    // Regional Development
+  'BC': ['economic-development'],    // Business and Commerce
+  'CP': ['civic-engagement'],        // Consumer Protection
   'NR': ['environment'],             // Natural Resources
-  'O': ['community-development'],    // Other
-  'RA': ['science-research'],        // Recovery Act
-  'RD': ['science-research'],        // Regional Development
+  'EN': ['environment'],             // Energy
+  'T': ['community-development'],    // Transportation
+  'IS': ['technology'],              // Information and Statistics
   'ST': ['science-research'],        // Science and Technology
-  'T': ['technology'],               // Transportation
-}
-
-// Map Grants.gov eligibility codes to our org types
-const ELIGIBILITY_TO_ORG_TYPE: Record<string, string> = {
-  '12': '501c3',              // Nonprofits having a 501(c)(3) status
-  '13': '501c3',              // Nonprofits without 501(c)(3)
-  '25': 'individual',         // Individuals
-  '00': 'government',         // State governments
-  '01': 'government',         // County governments
-  '02': 'government',         // City/township governments
-  '04': 'government',         // Special district governments
-  '05': 'government',         // Independent school districts
-  '06': 'government',         // Public higher education institutions
-  '07': 'government',         // Native American tribal governments
-  '11': 'government',         // Native American tribal orgs
-  '20': 'government',         // Public housing authorities
-  '99': 'other',              // Others
+  'O': ['community-development'],    // Other
 }
 
 interface GrantsGovOpp {
@@ -66,29 +56,6 @@ interface GrantsGovOpp {
   oppStatus: string
   docType: string
   alnist?: string[]
-}
-
-interface GrantsGovDetail {
-  id: string
-  number: string
-  title: string
-  agencyCode: string
-  agencyName?: string
-  openDate: string
-  closeDate: string
-  oppStatus: string
-  description?: string
-  eligibilityCodes?: string
-  fundingCategories?: string
-  awardCeiling?: number
-  awardFloor?: number
-  estimatedTotalProgramFunding?: number
-  expectedNumberOfAwards?: number
-  applicantTypes?: string[]
-  cfdaList?: Array<{ cfdaNum: string; programTitle: string }>
-  closeDateExplanation?: string
-  additionalInformationUrl?: string
-  grantsGovUrl?: string
 }
 
 export async function fetchGrantsGov(): Promise<{
@@ -122,23 +89,8 @@ export async function fetchGrantsGov(): Promise<{
     focusAreaMap.set(fa.slug, fa.id)
   }
 
-  // Search for posted (open) opportunities across key nonprofit-relevant categories
-  const categoriesToFetch = [
-    'ED',   // Education
-    'HL',   // Health
-    'ENV',  // Environment
-    'CD',   // Community Development
-    'ACA',  // Arts
-    'HO',   // Housing
-    'FN',   // Food and Nutrition
-    'IIJ',  // Income Security / Social Services
-    'ISS',  // International
-    'HU',   // Humanities
-    'ELT',  // Employment, Labor, Training
-    'ST',   // Science and Technology
-  ]
-
-  for (const category of categoriesToFetch) {
+  // Search for posted (open) opportunities in every category
+  for (const [category, focusSlugs] of Object.entries(CATEGORY_TO_FOCUS_AREA)) {
     try {
       console.log(`[Grants.gov] Fetching category: ${category}`)
 
@@ -150,7 +102,7 @@ export async function fetchGrantsGov(): Promise<{
         oppStatuses: 'posted',  // Only open opportunities
         aln: '',
         fundingCategories: category,
-        rows: 100,              // Max per category
+        rows: ROWS_PER_CATEGORY,
         startRecordNum: 0,
       }
 
@@ -167,16 +119,24 @@ export async function fetchGrantsGov(): Promise<{
       }
 
       const json = await response.json()
-      const hits: GrantsGovOpp[] = json?.data?.oppHits ?? []
+      const allHits: GrantsGovOpp[] = json?.data?.oppHits ?? []
+      const hits = allHits.filter(
+        (hit) => !isMedicalResearchGrant({ title: hit.title, agencyCode: hit.agencyCode, funderSlug: 'grants-gov' })
+      )
       results.fetched += hits.length
 
-      console.log(`[Grants.gov] Found ${hits.length} opportunities in category ${category}`)
+      console.log(`[Grants.gov] Found ${hits.length} opportunities in category ${category} (${allHits.length - hits.length} medical research skipped)`)
 
-      // Get existing opportunities for this funder to check for duplicates
-      const { data: existing } = await supabase
+      if (hits.length === 0) continue
+
+      // Get the ones we already have, to check for duplicates
+      const { data: existing, error: existingError } = await supabase
         .from('opportunities')
         .select('id, slug, title, source_hash, source_url')
         .eq('funder_id', funderId)
+        .in('source_url', hits.map((hit) => sourceUrlFor(hit.id)))
+
+      if (existingError) throw new Error(existingError.message)
 
       const existingArr = existing ?? []
       const existingBySourceUrl = new Map<string, (typeof existingArr)[number]>()
@@ -186,7 +146,7 @@ export async function fetchGrantsGov(): Promise<{
 
       for (const hit of hits) {
         try {
-          const sourceUrl = `https://www.grants.gov/search-results-detail/${hit.id}`
+          const sourceUrl = sourceUrlFor(hit.id)
           const contentHash = crypto.createHash('md5')
             .update(JSON.stringify({ title: hit.title, closeDate: hit.closeDate, status: hit.oppStatus }))
             .digest('hex')
@@ -214,51 +174,37 @@ export async function fetchGrantsGov(): Promise<{
           }
 
           // Fetch detailed info for new opportunities
-          const detail = await fetchOpportunityDetail(hit.id)
+          const detail = await fetchGrantsGovDetails(hit.id)
 
           const deadlineDate = parseGrantsGovDate(hit.closeDate)
           const status = mapStatus(hit.oppStatus, hit.closeDate)
 
           // Map funding category to focus areas
-          const focusSlugs = CATEGORY_TO_FOCUS_AREA[category] ?? ['community-development']
           const focusAreaIds = focusSlugs
             .map(slug => focusAreaMap.get(slug))
             .filter((id): id is string => !!id)
 
-          // Parse amounts
-          const awardFloor = detail?.awardFloor ?? null
-          const awardCeiling = detail?.awardCeiling ?? null
-          const amountDisplay = formatAmountDisplay(awardFloor, awardCeiling)
-
-          // Parse eligible org types
-          const orgTypes = parseEligibilityCodes(detail?.eligibilityCodes)
+          const title = decodeEntities(hit.title)
 
           // Build slug
-          const slug = generateSlug('grants-gov', hit.title)
+          const slug = generateSlug('grants-gov', title)
 
           // Insert opportunity
           const { error: insertError } = await supabase
             .from('opportunities')
             .insert({
               slug,
-              title: hit.title,
+              title,
               funder_id: funderId,
               opportunity_type: 'grant' as const,
               status,
-              summary: detail?.description
-                ? detail.description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 500)
-                : null,
-              description: detail?.description
-                ? detail.description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-                : null,
-              amount_min: awardFloor ? awardFloor * 100 : null,  // Convert to cents
-              amount_max: awardCeiling ? awardCeiling * 100 : null,
               amount_exact: null,
-              amount_display: amountDisplay,
+              amount_display: 'Varies',
+              eligible_org_types: ['501c3'],
+              ...detail,
               deadline_type: deadlineDate ? 'fixed' : 'unknown',
               deadline_date: deadlineDate,
               deadline_display: hit.closeDate || 'Not specified',
-              eligible_org_types: orgTypes,
               eligible_geography: ['US'],
               eligible_populations: [],
               geo_scope_display: 'United States',
@@ -268,10 +214,6 @@ export async function fetchGrantsGov(): Promise<{
               source_hash: contentHash,
               is_featured: false,
               is_verified: true,  // Official government data
-              num_awards: detail?.expectedNumberOfAwards ?? null,
-              total_pool: detail?.estimatedTotalProgramFunding
-                ? detail.estimatedTotalProgramFunding * 100
-                : null,
             })
 
           if (insertError) {
@@ -319,26 +261,62 @@ export async function fetchGrantsGov(): Promise<{
     }
   }
 
+  results.updatedOpportunities += await fillMissingDetails(supabase, funderId, results.errors)
+
   return results
 }
 
+function sourceUrlFor(opportunityId: string): string {
+  return `https://www.grants.gov/search-results-detail/${opportunityId}`
+}
+
 /**
- * Fetch detailed info for a single opportunity from Grants.gov.
+ * Load details for open listings that have none: those saved while the detail
+ * request was broken, and any whose request failed on the day they were added.
  */
-async function fetchOpportunityDetail(oppId: string): Promise<GrantsGovDetail | null> {
-  try {
-    const response = await fetch(`${FETCH_OPPORTUNITY_API}/${oppId}`, {
-      headers: { 'Accept': 'application/json' },
-      signal: AbortSignal.timeout(15000),
-    })
+async function fillMissingDetails(
+  supabase: ReturnType<typeof createAdminClient>,
+  funderId: string,
+  errors: string[]
+): Promise<number> {
+  const { data, error } = await supabase
+    .from('opportunities')
+    .select('id, title, source_url')
+    .eq('funder_id', funderId)
+    .is('description', null)
+    .in('status', ['open', 'closing_soon', 'upcoming'])
+    .order('created_at', { ascending: false })
 
-    if (!response.ok) return null
-
-    const json = await response.json()
-    return json?.data ?? null
-  } catch {
-    return null
+  if (error) {
+    errors.push(`Failed to fetch listings without details: ${error.message}`)
+    return 0
   }
+
+  const missing = data
+    .filter((opp) => !isMedicalResearchGrant({ title: opp.title, funderSlug: 'grants-gov' }))
+    .slice(0, MAX_DETAIL_BACKFILL)
+
+  let filled = 0
+  for (let i = 0; i < missing.length; i += DETAIL_BATCH_SIZE) {
+    await Promise.all(
+      missing.slice(i, i + DETAIL_BATCH_SIZE).map(async (opp) => {
+        const opportunityId = opp.source_url?.match(/\/(\d+)$/)?.[1]
+        const detail = opportunityId ? await fetchGrantsGovDetails(opportunityId) : null
+        if (!detail) return
+
+        const { error: updateError } = await supabase
+          .from('opportunities')
+          .update({ ...detail, updated_at: new Date().toISOString() })
+          .eq('id', opp.id)
+
+        if (updateError) errors.push(`Details for "${opp.title}": ${updateError.message}`)
+        else filled++
+      })
+    )
+  }
+
+  console.log(`[Grants.gov] Filled in details for ${filled} of ${missing.length} listings`)
+  return filled
 }
 
 /**
@@ -420,37 +398,6 @@ function parseGrantsGovDate(dateStr: string | null | undefined): string | null {
   } catch { /* ignore */ }
 
   return null
-}
-
-/**
- * Format amount display string from floor/ceiling.
- */
-function formatAmountDisplay(floor: number | null, ceiling: number | null): string {
-  if (floor && ceiling && floor !== ceiling) {
-    return `$${formatNum(floor)} – $${formatNum(ceiling)}`
-  }
-  if (ceiling) return `Up to $${formatNum(ceiling)}`
-  if (floor) return `From $${formatNum(floor)}`
-  return 'Varies'
-}
-
-function formatNum(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(n % 1_000 === 0 ? 0 : 1)}K`
-  return n.toLocaleString()
-}
-
-/**
- * Parse eligibility codes string to our org types.
- */
-function parseEligibilityCodes(codes: string | null | undefined): string[] {
-  if (!codes) return ['501c3']
-  const types = new Set<string>()
-  for (const code of codes.split('|').map(c => c.trim())) {
-    const mapped = ELIGIBILITY_TO_ORG_TYPE[code]
-    if (mapped) types.add(mapped)
-  }
-  return types.size > 0 ? Array.from(types) : ['501c3']
 }
 
 /**

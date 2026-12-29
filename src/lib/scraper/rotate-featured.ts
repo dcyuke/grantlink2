@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { isMedicalResearchGrant } from '@/lib/relevance'
 
 /**
  * Automatically rotates the "Featured" grants on the homepage each day.
@@ -33,19 +34,24 @@ export async function rotateFeaturedOpportunities(): Promise<{
   const unfeaturedCount = currentFeatured?.length ?? 0
 
   // 2. Fetch all eligible opportunities (open, verified, with useful data)
-  const { data: candidates, error } = await supabase
+  const { data, error } = await supabase
     .from('opportunities')
     .select(`
       id, slug, title, status, deadline_type, deadline_date,
       application_complexity, amount_max, amount_exact,
       requires_loi, created_at,
-      funders!inner ( funder_type ),
+      funders!inner ( slug, funder_type ),
       opportunity_focus_areas ( focus_areas ( slug ) )
     `)
     .eq('is_verified', true)
     .in('status', ['open', 'closing_soon', 'upcoming'])
 
-  if (error || !candidates || candidates.length === 0) {
+  const candidates = (data ?? []).filter((c) => {
+    const funder = c.funders as unknown as { slug: string } | null
+    return !isMedicalResearchGrant({ title: c.title, funderSlug: funder?.slug })
+  })
+
+  if (error || candidates.length === 0) {
     console.log('[RotateFeatured] No eligible candidates found:', error?.message)
     return { unfeatured: unfeaturedCount, featured: 0 }
   }

@@ -141,6 +141,10 @@ const HTML_ENTITIES: Record<string, string> = {
   uuml: '\u00fc', ouml: '\u00f6', auml: '\u00e4', eacute: '\u00e9',
   egrave: '\u00e8', aacute: '\u00e1', iacute: '\u00ed', oacute: '\u00f3',
   uacute: '\u00fa', ntilde: '\u00f1', ccedil: '\u00e7',
+  sect: '\u00a7', para: '\u00b6', middot: '\u00b7', deg: '\u00b0', plusmn: '\u00b1',
+  copy: '\u00a9', reg: '\u00ae', trade: '\u2122', times: '\u00d7', frac12: '\u00bd',
+  frac14: '\u00bc', le: '\u2264', ge: '\u2265', cent: '\u00a2', pound: '\u00a3', euro: '\u20ac',
+  ensp: ' ', emsp: ' ', thinsp: ' ', shy: '', zwnj: '', zwj: '', lrm: '', rlm: '',
 }
 
 /**
@@ -149,7 +153,7 @@ const HTML_ENTITIES: Record<string, string> = {
  */
 export function decodeEntities(text: string): string {
   return text
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code: string) => {
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (match, code: string) => {
       if (code[0] !== '#') return HTML_ENTITIES[code.toLowerCase()] ?? match
       const n = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10)
       return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : match

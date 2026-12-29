@@ -1,6 +1,7 @@
 import type { OpportunityListItem, OpportunityDetail, FocusArea, FunderDetail, FunderType } from '@/types/opportunity'
 import { unstable_cache } from 'next/cache'
 import { createPublicClient } from '@/lib/supabase/public'
+import { isMedicalResearchGrant } from '@/lib/relevance'
 import { decodeEntities, isOpenForApplications } from '@/lib/utils'
 
 // This module provides data access functions powered by Supabase.
@@ -52,7 +53,7 @@ export async function getFunderBySlug(slug: string): Promise<{
 
   const funder = data as FunderDetail
   const allOpps = await fetchAllOpportunityListItems()
-  const opportunities = allOpps.filter((opp) => opp.funder_slug === slug && isOpenForApplications(opp))
+  const opportunities = allOpps.filter((opp) => opp.funder_slug === slug && isListed(opp))
 
   return { funder, opportunities }
 }
@@ -142,10 +143,18 @@ export async function getFeaturedOpportunities(): Promise<OpportunityListItem[]>
   return all.filter((opp) => opp.is_featured).slice(0, 6)
 }
 
-/** Every grant that can still be applied for. */
+/** Shown in search and lists: can still be applied for, and suits nonprofits. */
+function isListed(opp: OpportunityListItem): boolean {
+  return (
+    isOpenForApplications(opp) &&
+    !isMedicalResearchGrant({ title: opp.title, funderSlug: opp.funder_slug })
+  )
+}
+
+/** Every grant shown on the site. Others keep their own page but aren't listed. */
 export async function getOpenOpportunities(): Promise<OpportunityListItem[]> {
   const all = await fetchAllOpportunityListItems()
-  return all.filter(isOpenForApplications)
+  return all.filter(isListed)
 }
 
 export interface SearchFilters {
@@ -173,7 +182,6 @@ export async function searchOpportunities(filters: SearchFilters): Promise<{
   page: number
   pageSize: number
 }> {
-  // Expired grants keep their own page but never show up in search
   let results = await getOpenOpportunities()
 
   // Text search
