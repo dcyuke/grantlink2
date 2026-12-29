@@ -123,7 +123,7 @@ export default function AboutPage() {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="gap-2 rounded-full px-6">
-                <Link href="/search">
+                <Link href="/search" prefetch={false}>
                   <Search className="h-4 w-4" />
                   Browse Grants
                 </Link>

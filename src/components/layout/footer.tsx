@@ -24,7 +24,7 @@ export function Footer() {
             <h3 className="mb-4 text-xs font-medium tracking-widest uppercase text-footer-muted/70">Find Funding</h3>
             <ul className="space-y-2.5">
               <li>
-                <Link href="/search" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
+                <Link href="/search" prefetch={false} className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
                   Browse All Grants
                 </Link>
               </li>
@@ -34,7 +34,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/search?firstTimeFriendly=true" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
+                <Link href="/search?firstTimeFriendly=true" prefetch={false} className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
                   First-Time Friendly
                 </Link>
               </li>
@@ -66,7 +66,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/dashboard" className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
+                <Link href="/dashboard" prefetch={false} className="text-sm text-footer-muted transition-colors hover:text-footer-fg">
                   My Dashboard
                 </Link>
               </li>

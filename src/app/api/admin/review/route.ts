@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { refreshPublicPages } from '@/lib/revalidate'
 
 export async function POST(request: Request) {
   try {
@@ -50,6 +51,7 @@ export async function POST(request: Request) {
         }
       }
 
+      refreshPublicPages()
       return NextResponse.json({ success: true, action: 'approved' })
     }
 
@@ -84,6 +86,7 @@ export async function POST(request: Request) {
         }
       }
 
+      refreshPublicPages()
       return NextResponse.json({ success: true, action: 'rejected' })
     }
 

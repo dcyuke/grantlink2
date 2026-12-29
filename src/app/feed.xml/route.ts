@@ -1,8 +1,8 @@
 import { getAllOpportunities } from '@/lib/data'
 
-// Cache this page and refresh it at most once an hour (ISR) instead of
-// rendering it on every request. The daily scrape cron also refreshes it.
-export const revalidate = 3600
+// Cache this for a day instead of rendering it on every request. The daily
+// scrape and admin approvals refresh it sooner (see lib/revalidate.ts).
+export const revalidate = 86400
 
 function escapeXml(str: string): string {
   return str

@@ -39,7 +39,7 @@ export default async function DashboardPage() {
 
       {/* Quick actions grid */}
       <div className="mb-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Link href="/search" className="group">
+        <Link href="/search" prefetch={false} className="group">
           <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
               <Search className="h-5 w-5 text-primary" />
@@ -49,7 +49,7 @@ export default async function DashboardPage() {
           </div>
         </Link>
 
-        <Link href="/dashboard/saved" className="group">
+        <Link href="/dashboard/saved" prefetch={false} className="group">
           <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
               <Bookmark className="h-5 w-5 text-amber-600" />
@@ -59,7 +59,7 @@ export default async function DashboardPage() {
           </div>
         </Link>
 
-        <Link href="/dashboard/tracker" className="group">
+        <Link href="/dashboard/tracker" prefetch={false} className="group">
           <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
               <ClipboardList className="h-5 w-5 text-blue-600" />

@@ -27,6 +27,7 @@ export function FeaturedGrid({ opportunities }: FeaturedGridProps) {
         </div>
         <Link
           href="/search"
+          prefetch={false}
           className="hidden items-center gap-1.5 text-sm font-medium tracking-wide text-primary transition-colors hover:text-primary/80 md:flex"
         >
           View all
@@ -47,6 +48,7 @@ export function FeaturedGrid({ opportunities }: FeaturedGridProps) {
       <div className="mt-8 text-center md:hidden">
         <Link
           href="/search"
+          prefetch={false}
           className="inline-flex items-center gap-1 text-sm font-medium text-primary"
         >
           View all opportunities

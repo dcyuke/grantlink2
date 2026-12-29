@@ -27,6 +27,7 @@ export function ClosingSoonSection({ opportunities }: ClosingSoonProps) {
         </div>
         <Link
           href="/search?deadline=30days&sort=deadline_asc"
+          prefetch={false}
           className="hidden items-center gap-1 text-sm font-medium text-primary transition-colors hover:text-primary/80 md:flex"
         >
           View all
@@ -47,6 +48,7 @@ export function ClosingSoonSection({ opportunities }: ClosingSoonProps) {
       <div className="mt-6 text-center md:hidden">
         <Link
           href="/search?deadline=30days&sort=deadline_asc"
+          prefetch={false}
           className="inline-flex items-center gap-1 text-sm font-medium text-primary"
         >
           View all closing soon

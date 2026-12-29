@@ -68,16 +68,16 @@ export async function getAllFunderSlugs(): Promise<string[]> {
 }
 
 // Helper: fetch all opportunities with funder + focus area joins and map to OpportunityListItem.
-// Cached for an hour so search and funder pages don't reload and re-map every
-// opportunity on each request. The daily scrape cron is what changes this data.
+// Cached for a day so search and funder pages don't reload and re-map every
+// opportunity on each request. refreshPublicPages() clears it when data changes.
 //
 // Database errors are thrown, never turned into an empty result: pages are cached,
-// so an empty result would be served for an hour. When a refresh throws, Next.js
+// so an empty result would keep being served. When a refresh throws, Next.js
 // keeps serving the last good page instead.
 const fetchAllOpportunityListItems = unstable_cache(
   fetchAllOpportunityListItemsUncached,
   ['all-opportunity-list-items'],
-  { revalidate: 3600, tags: ['opportunities'] }
+  { revalidate: 86400, tags: ['opportunities'] }
 )
 
 async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListItem[]> {

@@ -92,6 +92,7 @@ export function Header() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === '/search' ? false : undefined}
                 className="rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-primary/5 hover:text-foreground"
               >
                 {item.label}
@@ -130,6 +131,7 @@ export function Header() {
           <nav className="container mx-auto flex flex-col gap-1 px-4 py-3">
             <Link
               href="/search"
+              prefetch={false}
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={() => setMobileMenuOpen(false)}
             >
@@ -166,6 +168,7 @@ export function Header() {
             </Link>
             <Link
               href="/dashboard"
+              prefetch={false}
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={() => setMobileMenuOpen(false)}
             >

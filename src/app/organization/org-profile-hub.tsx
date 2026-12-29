@@ -587,6 +587,7 @@ export function OrgProfileHub() {
                   <div className="space-y-2">
                     <Link
                       href="/search"
+                      prefetch={false}
                       className="flex items-center gap-2 rounded-lg border border-border/30 p-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/30"
                     >
                       <Search className="h-4 w-4 text-primary" />

@@ -35,9 +35,9 @@ import {
 } from 'lucide-react'
 import type { Metadata } from 'next'
 
-// Cache this page and refresh it at most once an hour (ISR) instead of
-// rendering it on every request. The daily scrape cron also refreshes it.
-export const revalidate = 3600
+// Cache this for a day instead of rendering it on every request. The daily
+// scrape and admin approvals refresh it sooner (see lib/revalidate.ts).
+export const revalidate = 86400
 
 // Render each page on its first visit, then serve it from cache.
 export async function generateStaticParams() {
@@ -138,7 +138,7 @@ export default async function OpportunityPage({ params }: PageProps) {
           Home
         </Link>
         <span>/</span>
-        <Link href="/search" className="transition-colors hover:text-foreground">
+        <Link href="/search" prefetch={false} className="transition-colors hover:text-foreground">
           Search
         </Link>
         <span>/</span>
@@ -453,6 +453,7 @@ export default async function OpportunityPage({ params }: PageProps) {
             {/* Back to search */}
             <Link
               href="/search"
+              prefetch={false}
               className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />

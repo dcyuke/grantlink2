@@ -1,5 +1,8 @@
 import { FOCUS_AREAS } from '@/lib/constants'
 
+// Build this once at deploy instead of on every request.
+export const dynamic = 'force-static'
+
 export async function GET() {
   const focusSlugs = FOCUS_AREAS.map((fa) => fa.slug).join(', ')
 

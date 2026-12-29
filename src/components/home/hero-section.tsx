@@ -162,6 +162,7 @@ export function HeroSection({ deadlinesThisMonth }: HeroSectionProps) {
               <Link
                 key={filter.label}
                 href={`/search?${filter.param}`}
+                prefetch={false}
                 className="rounded-full border border-hero-border/60 bg-transparent px-4 py-1.5 text-sm text-hero-muted transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-hero-fg"
               >
                 {filter.label}
@@ -177,6 +178,7 @@ export function HeroSection({ deadlinesThisMonth }: HeroSectionProps) {
               <Link
                 key={tool.title}
                 href={tool.href}
+                prefetch={tool.href.startsWith('/search') ? false : undefined}
                 className="group flex flex-col border-t border-hero-border pt-5"
               >
                 <tool.icon className="mb-3 h-5 w-5 text-hero-muted transition-colors group-hover:text-primary" />

@@ -19,7 +19,7 @@ export default async function TrackerPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="mb-6 flex items-center gap-3">
-        <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
+        <Link href="/dashboard" prefetch={false} className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>

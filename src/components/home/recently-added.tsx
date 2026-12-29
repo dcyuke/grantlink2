@@ -28,6 +28,7 @@ export function RecentlyAddedSection({ opportunities }: RecentlyAddedProps) {
           </div>
           <Link
             href="/search?newThisWeek=true"
+            prefetch={false}
             className="hidden items-center gap-1 text-sm font-medium text-primary transition-colors hover:text-primary/80 md:flex"
           >
             View all
@@ -48,6 +49,7 @@ export function RecentlyAddedSection({ opportunities }: RecentlyAddedProps) {
         <div className="mt-6 text-center md:hidden">
           <Link
             href="/search?newThisWeek=true"
+            prefetch={false}
             className="inline-flex items-center gap-1 text-sm font-medium text-primary"
           >
             View all new opportunities
