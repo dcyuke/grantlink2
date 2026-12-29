@@ -11,6 +11,8 @@ interface BookmarkButtonProps {
   className?: string
   /** Full-width button with a text label, for the grant page */
   labeled?: boolean
+  /** Saving turns on deadline reminder emails, so say so when there is a deadline */
+  hasDeadline?: boolean
 }
 
 // Global cache of saved IDs to avoid redundant fetches
@@ -52,8 +54,9 @@ function invalidateCache() {
   savedIdsCache = null
 }
 
-export function BookmarkButton({ opportunityId, className, labeled }: BookmarkButtonProps) {
+export function BookmarkButton({ opportunityId, className, labeled, hasDeadline }: BookmarkButtonProps) {
   const [isSaved, setIsSaved] = useState(false)
+  const [justSaved, setJustSaved] = useState(false)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
@@ -88,6 +91,7 @@ export function BookmarkButton({ opportunityId, className, labeled }: BookmarkBu
 
         const data = await res.json()
         setIsSaved(data.saved)
+        setJustSaved(data.saved)
         invalidateCache()
       } catch {
         // Silently fail
@@ -100,18 +104,29 @@ export function BookmarkButton({ opportunityId, className, labeled }: BookmarkBu
 
   if (labeled) {
     return (
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        onClick={toggle}
-        disabled={loading}
-        aria-pressed={isSaved}
-        className={cn('w-full', className)}
-      >
-        <Bookmark className={cn('mr-2 h-4 w-4', isSaved && 'fill-current text-amber-600')} />
-        {isSaved ? 'Saved' : 'Save Grant'}
-      </Button>
+      <div className={className}>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          onClick={toggle}
+          disabled={loading}
+          aria-pressed={isSaved}
+          className="w-full"
+        >
+          <Bookmark className={cn('mr-2 h-4 w-4', isSaved && 'fill-current text-amber-600')} />
+          {isSaved ? 'Saved' : 'Save Grant'}
+        </Button>
+        {justSaved && hasDeadline && (
+          <p role="status" className="mt-2 text-center text-xs text-muted-foreground">
+            We&apos;ll email you before the deadline. Change this in{' '}
+            <a href="/dashboard/saved" className="underline">
+              Saved Grants
+            </a>
+            .
+          </p>
+        )}
+      </div>
     )
   }
 

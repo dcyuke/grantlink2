@@ -396,7 +396,7 @@ export default async function OpportunityPage({ params }: PageProps) {
               </Button>
             )}
 
-            {isOpen && <BookmarkButton opportunityId={opp.id} labeled />}
+            {isOpen && <BookmarkButton opportunityId={opp.id} labeled hasDeadline={Boolean(opp.deadline_date)} />}
 
             {/* Verification disclaimer */}
             <div className="rounded-lg border border-amber-200/60 bg-amber-50/50 px-3 py-2.5 text-center">

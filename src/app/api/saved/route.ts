@@ -29,7 +29,7 @@ export async function GET() {
   }
 }
 
-// POST: toggle save/unsave an opportunity
+// POST: save or unsave an opportunity, or turn its deadline reminder on or off
 export async function POST(request: Request) {
   try {
     const supabase = await createClient()
@@ -60,16 +60,40 @@ export async function POST(request: Request) {
       return NextResponse.json({ saved: false })
     }
 
-    // Default: save
+    if (action === 'remind') {
+      if (typeof remindBeforeDeadline !== 'boolean') {
+        return NextResponse.json({ error: 'remindBeforeDeadline must be true or false' }, { status: 400 })
+      }
+
+      const { data, error } = await supabase
+        .from('saved_opportunities')
+        .update({ remind_before_deadline: remindBeforeDeadline })
+        .eq('user_id', user.id)
+        .eq('opportunity_id', opportunityId)
+        .select('opportunity_id')
+
+      if (error) {
+        console.error('Reminder update error:', error)
+        return NextResponse.json({ error: 'Failed to update reminder' }, { status: 500 })
+      }
+
+      if (data.length === 0) {
+        return NextResponse.json({ error: 'Grant is not saved' }, { status: 404 })
+      }
+
+      return NextResponse.json({ remindBeforeDeadline })
+    }
+
+    // Default: save, with deadline reminders on. Saving again keeps the user's choice.
     const { error } = await supabase
       .from('saved_opportunities')
       .upsert(
         {
           user_id: user.id,
           opportunity_id: opportunityId,
-          remind_before_deadline: remindBeforeDeadline ?? false,
+          remind_before_deadline: true,
         },
-        { onConflict: 'user_id,opportunity_id' }
+        { onConflict: 'user_id,opportunity_id', ignoreDuplicates: true }
       )
 
     if (error) {
