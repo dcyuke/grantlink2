@@ -8,7 +8,6 @@ import {
   XCircle,
   AlertCircle,
   ChevronDown,
-  Sparkles,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ORG_TYPE_OPTIONS, POPULATION_OPTIONS } from '@/lib/constants'
@@ -50,18 +49,14 @@ export function FitAssessment(props: FitAssessmentProps) {
   }
 
   return (
-    <div className="rounded-xl border border-primary/20 bg-primary/5">
+    <div className="rounded-2xl border border-border bg-card">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex w-full items-center justify-between p-4"
+        aria-expanded={isOpen}
+        className="flex w-full items-center justify-between px-6 py-5"
       >
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4.5 w-4.5 text-primary" />
-          <span className="text-sm font-semibold text-foreground">
-            Am I a Good Fit?
-          </span>
-        </div>
+        <span className="font-medium">Is it a good fit for us?</span>
         <ChevronDown
           className={cn(
             'h-4 w-4 text-muted-foreground transition-transform',
@@ -71,7 +66,7 @@ export function FitAssessment(props: FitAssessmentProps) {
       </button>
 
       {isOpen && (
-        <div className="border-t border-primary/10 p-4">
+        <div className="border-t border-border px-6 py-5">
           <p className="mb-4 text-sm text-muted-foreground">
             Tell us about your organization and we&apos;ll evaluate how well you match this
             opportunity&apos;s requirements.
@@ -89,7 +84,7 @@ export function FitAssessment(props: FitAssessmentProps) {
                   setProfile((p) => ({ ...p, orgType: e.target.value }))
                   setResult(null)
                 }}
-                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/40"
+                className="field"
               >
                 <option value="">Select...</option>
                 {ORG_TYPE_OPTIONS.map((o) => (
@@ -113,7 +108,7 @@ export function FitAssessment(props: FitAssessmentProps) {
                   setResult(null)
                 }}
                 placeholder="e.g., US, US-NY, Global"
-                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/40"
+                className="field"
               />
             </div>
 
@@ -151,13 +146,12 @@ export function FitAssessment(props: FitAssessmentProps) {
                 }}
                 rows={3}
                 placeholder="Briefly describe your organization's mission and how it aligns with this opportunity..."
-                className="w-full resize-none rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/40"
+                className="field h-auto resize-none py-2.5"
               />
             </div>
 
             <Button onClick={handleAssess} className="w-full">
-              <Sparkles className="mr-2 h-4 w-4" />
-              Assess My Fit
+              Check our fit
             </Button>
           </div>
 

@@ -128,9 +128,9 @@ export const READINESS_ACTIONS: ReadinessAction[] = [
     questionId: 'experience',
     category: 'Grant Experience',
     primaryAction: {
-      label: 'Find First-Time Grants',
-      href: '/search',
-      description: 'Search for grants designed for newer organizations.',
+      label: 'Find Smaller Grants',
+      href: '/search?amountMax=2500000',
+      description: 'Smaller grants are a good first application.',
       estimatedMinutes: 5,
     },
     externalResource: {

@@ -225,7 +225,7 @@ export function OrgProfileHub() {
   if (!loaded) return null
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="page py-8">
       <div className="mx-auto max-w-4xl">
         {/* Header */}
         <div className="mb-8">

@@ -1,4 +1,4 @@
-import type { OpportunityType, FunderType, ApplicationComplexity } from '@/types/opportunity'
+import type { OpportunityType, FunderType } from '@/types/opportunity'
 
 export const OPPORTUNITY_TYPE_LABELS: Record<OpportunityType, string> = {
   grant: 'Grant',
@@ -27,20 +27,25 @@ export const FUNDER_TYPE_LABELS: Record<FunderType, string> = {
   other: 'Other',
 }
 
-export const COMPLEXITY_LABELS: Record<ApplicationComplexity, string> = {
-  simple: 'Simple',
-  moderate: 'Moderate',
-  complex: 'Complex',
-  unknown: 'Unknown',
-}
-
-export const AMOUNT_PRESETS = [
-  { label: 'Under $5K', min: 0, max: 500000 },
-  { label: '$5K - $25K', min: 500000, max: 2500000 },
-  { label: '$25K - $100K', min: 2500000, max: 10000000 },
-  { label: '$100K - $500K', min: 10000000, max: 50000000 },
-  { label: '$500K - $1M', min: 50000000, max: 100000000 },
+export const AMOUNT_PRESETS: { label: string; min: number | null; max: number | null }[] = [
+  { label: 'Under $5K', min: null, max: 500000 },
+  { label: '$5K – $25K', min: 500000, max: 2500000 },
+  { label: '$25K – $100K', min: 2500000, max: 10000000 },
+  { label: '$100K – $500K', min: 10000000, max: 50000000 },
+  { label: '$500K – $1M', min: 50000000, max: 100000000 },
   { label: '$1M+', min: 100000000, max: null },
+]
+
+/** Funder types as people think of them. The first is linked from the homepage. */
+export const FUNDER_PRESETS: { label: string; types: FunderType[] }[] = [
+  { label: 'Foundations and companies', types: ['private_foundation', 'community_foundation', 'corporate', 'other'] },
+  { label: 'Federal government', types: ['government_federal'] },
+]
+
+export const DEADLINE_OPTIONS = [
+  { value: '30days', label: 'Next 30 days' },
+  { value: '90days', label: 'Next 90 days' },
+  { value: 'rolling', label: 'Apply any time' },
 ]
 
 export const ORG_TYPE_OPTIONS = [
@@ -148,10 +153,9 @@ export const US_STATES = [
 ]
 
 export const SORT_OPTIONS = [
-  { value: 'relevance', label: 'Most Relevant' },
-  { value: 'deadline_asc', label: 'Deadline (Soonest)' },
-  { value: 'deadline_desc', label: 'Deadline (Latest)' },
-  { value: 'amount_desc', label: 'Amount (Highest)' },
-  { value: 'amount_asc', label: 'Amount (Lowest)' },
-  { value: 'newest', label: 'Newest First' },
+  { value: 'relevance', label: 'Recommended' },
+  { value: 'deadline_asc', label: 'Soonest deadline' },
+  { value: 'amount_desc', label: 'Largest amount' },
+  { value: 'amount_asc', label: 'Smallest amount' },
+  { value: 'newest', label: 'Newest' },
 ]

@@ -1,7 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
-import { isMedicalResearchGrant } from '@/lib/relevance'
+import { isMedicalResearchGrant, isNotAnApplication } from '@/lib/relevance'
 import { decodeEntities } from '@/lib/utils'
-import { fetchGrantsGovDetails } from './grants-gov-details'
+import { fetchGrantsGovDetails, type GrantsGovDetails } from './grants-gov-details'
 import crypto from 'crypto'
 
 /**
@@ -14,8 +14,6 @@ const GRANTS_GOV_API = 'https://api.grants.gov/v1/api/search2'
 
 // More than any category holds, so useful listings aren't cut off
 const ROWS_PER_CATEGORY = 1000
-// Listings to fill in per run, to stay well inside the function time limit
-const MAX_DETAIL_BACKFILL = 80
 const DETAIL_BATCH_SIZE = 5
 
 // Grants.gov funding categories to fetch, and the focus areas they map to.
@@ -54,14 +52,22 @@ interface GrantsGovOpp {
   openDate: string
   closeDate: string
   oppStatus: string
-  docType: string
-  alnist?: string[]
+}
+
+/** A listing we already have. */
+interface ExistingRow {
+  id: string
+  status: string
+  source_url: string | null
+  source_hash: string | null
+  description: string | null
 }
 
 export async function fetchGrantsGov(): Promise<{
   fetched: number
   newOpportunities: number
   updatedOpportunities: number
+  closedOpportunities: number
   errors: string[]
 }> {
   const supabase = createAdminClient()
@@ -69,6 +75,7 @@ export async function fetchGrantsGov(): Promise<{
     fetched: 0,
     newOpportunities: 0,
     updatedOpportunities: 0,
+    closedOpportunities: 0,
     errors: [] as string[],
   }
 
@@ -79,244 +86,214 @@ export async function fetchGrantsGov(): Promise<{
     return results
   }
 
-  // Fetch focus area IDs for mapping
-  const { data: focusAreas } = await supabase
-    .from('focus_areas')
-    .select('id, slug')
+  const { hits, complete } = await searchAllCategories(results.errors)
 
-  const focusAreaMap = new Map<string, string>()
-  for (const fa of focusAreas ?? []) {
-    focusAreaMap.set(fa.slug, fa.id)
+  const { data: focusAreas } = await supabase.from('focus_areas').select('id, slug')
+  let existing: ExistingRow[]
+  try {
+    existing = await loadExisting(supabase, funderId)
+  } catch (err) {
+    results.errors.push(`Loading current listings: ${err instanceof Error ? err.message : String(err)}`)
+    return results
   }
+  const focusAreaMap = new Map((focusAreas ?? []).map((area) => [area.slug as string, area.id as string]))
+  const existingBySourceUrl = new Map(existing.map((row) => [row.source_url, row]))
 
-  // Search for posted (open) opportunities in every category
-  for (const [category, focusSlugs] of Object.entries(CATEGORY_TO_FOCUS_AREA)) {
-    try {
-      console.log(`[Grants.gov] Fetching category: ${category}`)
+  // Every listing is re-read each night, because agencies change dates,
+  // amounts and rules after posting. Only real changes are written.
+  const listings = [...hits.values()].filter(
+    ({ hit }) => !isMedicalResearchGrant({ title: hit.title, agencyCode: hit.agencyCode, funderSlug: 'grants-gov' })
+  )
+  results.fetched = listings.length
 
-      const body = {
-        keyword: '',
-        oppNum: '',
-        eligibilities: '12|13', // Nonprofits (501c3 and non-501c3)
-        agencies: '',
-        oppStatuses: 'posted',  // Only open opportunities
-        aln: '',
-        fundingCategories: category,
-        rows: ROWS_PER_CATEGORY,
-        startRecordNum: 0,
-      }
-
-      const response = await fetch(GRANTS_GOV_API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(30000),
-      })
-
-      if (!response.ok) {
-        results.errors.push(`Grants.gov category ${category}: HTTP ${response.status}`)
-        continue
-      }
-
-      const json = await response.json()
-      const allHits: GrantsGovOpp[] = json?.data?.oppHits ?? []
-      const hits = allHits.filter(
-        (hit) => !isMedicalResearchGrant({ title: hit.title, agencyCode: hit.agencyCode, funderSlug: 'grants-gov' })
-      )
-      results.fetched += hits.length
-
-      console.log(`[Grants.gov] Found ${hits.length} opportunities in category ${category} (${allHits.length - hits.length} medical research skipped)`)
-
-      if (hits.length === 0) continue
-
-      // Get the ones we already have, to check for duplicates
-      const { data: existing, error: existingError } = await supabase
-        .from('opportunities')
-        .select('id, slug, title, source_hash, source_url')
-        .eq('funder_id', funderId)
-        .in('source_url', hits.map((hit) => sourceUrlFor(hit.id)))
-
-      if (existingError) throw new Error(existingError.message)
-
-      const existingArr = existing ?? []
-      const existingBySourceUrl = new Map<string, (typeof existingArr)[number]>()
-      for (const e of existingArr) {
-        if (e.source_url) existingBySourceUrl.set(e.source_url, e)
-      }
-
-      for (const hit of hits) {
-        try {
-          const sourceUrl = sourceUrlFor(hit.id)
-          const contentHash = crypto.createHash('md5')
-            .update(JSON.stringify({ title: hit.title, closeDate: hit.closeDate, status: hit.oppStatus }))
-            .digest('hex')
-
-          // Check if we already have this one
-          const existingOpp = existingBySourceUrl.get(sourceUrl)
-
-          if (existingOpp) {
-            // Update if changed
-            if (existingOpp.source_hash !== contentHash) {
-              const status = mapStatus(hit.oppStatus, hit.closeDate)
-              await supabase
-                .from('opportunities')
-                .update({
-                  status,
-                  deadline_date: parseGrantsGovDate(hit.closeDate),
-                  deadline_display: hit.closeDate || 'Not specified',
-                  source_hash: contentHash,
-                  updated_at: new Date().toISOString(),
-                })
-                .eq('id', existingOpp.id)
-              results.updatedOpportunities++
-            }
-            continue
-          }
-
-          // Fetch detailed info for new opportunities
-          const detail = await fetchGrantsGovDetails(hit.id)
-
-          const deadlineDate = parseGrantsGovDate(hit.closeDate)
-          const status = mapStatus(hit.oppStatus, hit.closeDate)
-
-          // Map funding category to focus areas
-          const focusAreaIds = focusSlugs
-            .map(slug => focusAreaMap.get(slug))
-            .filter((id): id is string => !!id)
-
-          const title = decodeEntities(hit.title)
-
-          // Build slug
-          const slug = generateSlug('grants-gov', title)
-
-          // Insert opportunity
-          const { error: insertError } = await supabase
-            .from('opportunities')
-            .insert({
-              slug,
-              title,
-              funder_id: funderId,
-              opportunity_type: 'grant' as const,
-              status,
-              amount_exact: null,
-              amount_display: 'Varies',
-              eligible_org_types: ['501c3'],
-              ...detail,
-              deadline_type: deadlineDate ? 'fixed' : 'unknown',
-              deadline_date: deadlineDate,
-              deadline_display: hit.closeDate || 'Not specified',
-              eligible_geography: ['US'],
-              eligible_populations: [],
-              geo_scope_display: 'United States',
-              application_url: sourceUrl,
-              application_complexity: 'moderate',
-              source_url: sourceUrl,
-              source_hash: contentHash,
-              is_featured: false,
-              is_verified: true,  // Official government data
-            })
-
-          if (insertError) {
-            // Slug collision — skip silently
-            if (insertError.code === '23505') continue
-            results.errors.push(`Insert error for "${hit.title}": ${insertError.message}`)
-            continue
-          }
-
-          results.newOpportunities++
-
-          // Link focus areas
-          if (focusAreaIds.length > 0) {
-            const { data: newOpp } = await supabase
-              .from('opportunities')
-              .select('id')
-              .eq('slug', slug)
-              .single()
-
-            if (newOpp) {
-              await supabase
-                .from('opportunity_focus_areas')
-                .insert(
-                  focusAreaIds.map(faId => ({
-                    opportunity_id: newOpp.id,
-                    focus_area_id: faId,
-                  }))
-                )
-            }
-          }
-
-          console.log(`[Grants.gov] New: ${hit.title}`)
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err)
-          results.errors.push(`Error processing "${hit.title}": ${msg}`)
-        }
-      }
-
-      // Rate limiting — be respectful to the API
-      await new Promise(resolve => setTimeout(resolve, 1000))
-
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      results.errors.push(`Category ${category}: ${msg}`)
-    }
-  }
-
-  results.updatedOpportunities += await fillMissingDetails(supabase, funderId, results.errors)
-
-  return results
-}
-
-function sourceUrlFor(opportunityId: string): string {
-  return `https://www.grants.gov/search-results-detail/${opportunityId}`
-}
-
-/**
- * Load details for open listings that have none: those saved while the detail
- * request was broken, and any whose request failed on the day they were added.
- */
-async function fillMissingDetails(
-  supabase: ReturnType<typeof createAdminClient>,
-  funderId: string,
-  errors: string[]
-): Promise<number> {
-  const { data, error } = await supabase
-    .from('opportunities')
-    .select('id, title, source_url')
-    .eq('funder_id', funderId)
-    .is('description', null)
-    .in('status', ['open', 'closing_soon', 'upcoming'])
-    .order('created_at', { ascending: false })
-
-  if (error) {
-    errors.push(`Failed to fetch listings without details: ${error.message}`)
-    return 0
-  }
-
-  const missing = data
-    .filter((opp) => !isMedicalResearchGrant({ title: opp.title, funderSlug: 'grants-gov' }))
-    .slice(0, MAX_DETAIL_BACKFILL)
-
-  let filled = 0
-  for (let i = 0; i < missing.length; i += DETAIL_BATCH_SIZE) {
+  for (let i = 0; i < listings.length; i += DETAIL_BATCH_SIZE) {
     await Promise.all(
-      missing.slice(i, i + DETAIL_BATCH_SIZE).map(async (opp) => {
-        const opportunityId = opp.source_url?.match(/\/(\d+)$/)?.[1]
-        const detail = opportunityId ? await fetchGrantsGovDetails(opportunityId) : null
-        if (!detail) return
-
-        const { error: updateError } = await supabase
-          .from('opportunities')
-          .update({ ...detail, updated_at: new Date().toISOString() })
-          .eq('id', opp.id)
-
-        if (updateError) errors.push(`Details for "${opp.title}": ${updateError.message}`)
-        else filled++
+      listings.slice(i, i + DETAIL_BATCH_SIZE).map(async ({ hit, focusSlugs }) => {
+        try {
+          const current = existingBySourceUrl.get(sourceUrlFor(hit.id))
+          const outcome = await saveListing(supabase, funderId, hit, current, focusSlugs.flatMap((s) => focusAreaMap.get(s) ?? []))
+          if (outcome === 'new') results.newOpportunities++
+          if (outcome === 'updated') results.updatedOpportunities++
+        } catch (err) {
+          results.errors.push(`"${hit.title}": ${err instanceof Error ? err.message : String(err)}`)
+        }
       })
     )
   }
 
-  console.log(`[Grants.gov] Filled in details for ${filled} of ${missing.length} listings`)
-  return filled
+  // Close what Grants.gov no longer lists as open: withdrawn, archived or closed early
+  if (complete) {
+    const open = existing.filter((row) => row.status !== 'closed')
+    const gone = open.filter((row) => !hits.has(row.source_url?.match(/\/(\d+)$/)?.[1] ?? ''))
+    if (gone.length > open.length / 2) {
+      results.errors.push(`Not closing ${gone.length} of ${open.length} listings missing from the search: too many to be real`)
+    } else if (gone.length > 0) {
+      const { error } = await supabase
+        .from('opportunities')
+        .update({ status: 'closed', updated_at: new Date().toISOString() })
+        .in('id', gone.map((row) => row.id))
+      if (error) results.errors.push(`Closing withdrawn listings: ${error.message}`)
+      else results.closedOpportunities = gone.length
+    }
+  }
+
+  return results
+}
+
+/** All our Grants.gov rows. Supabase returns at most 1,000 per request, so this pages through. */
+async function loadExisting(
+  supabase: ReturnType<typeof createAdminClient>,
+  funderId: string
+): Promise<ExistingRow[]> {
+  const PAGE = 1000
+  const rows: ExistingRow[] = []
+  for (;;) {
+    const { data, error } = await supabase
+      .from('opportunities')
+      .select('id, status, source_url, source_hash, description')
+      .eq('funder_id', funderId)
+      .order('id')
+      .range(rows.length, rows.length + PAGE - 1)
+    if (error) throw new Error(error.message)
+    rows.push(...data)
+    if (data.length < PAGE) return rows
+  }
+}
+
+/**
+ * Every open listing nonprofits can apply for, keyed by Grants.gov id.
+ * `complete` is false if any category failed or came back cut short.
+ */
+async function searchAllCategories(errors: string[]) {
+  const hits = new Map<string, { hit: GrantsGovOpp; focusSlugs: string[] }>()
+  let complete = true
+
+  for (const [category, focusSlugs] of Object.entries(CATEGORY_TO_FOCUS_AREA)) {
+    try {
+      const response = await fetch(GRANTS_GOV_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          keyword: '',
+          oppNum: '',
+          eligibilities: '12|13', // Nonprofits (501c3 and non-501c3)
+          agencies: '',
+          oppStatuses: 'posted', // Only open opportunities
+          aln: '',
+          fundingCategories: category,
+          rows: ROWS_PER_CATEGORY,
+          startRecordNum: 0,
+        }),
+        signal: AbortSignal.timeout(30000),
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+
+      const data = (await response.json())?.data
+      const found: GrantsGovOpp[] | undefined = data?.oppHits
+      if (!found) throw new Error('unexpected response')
+      if (found.length < (data.hitCount ?? 0)) complete = false
+
+      for (const hit of found) {
+        if (!hits.has(String(hit.id))) hits.set(String(hit.id), { hit, focusSlugs })
+      }
+    } catch (err) {
+      complete = false
+      errors.push(`Grants.gov category ${category}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+
+    // Rate limiting — be respectful to the API
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+
+  return { hits, complete }
+}
+
+async function saveListing(
+  supabase: ReturnType<typeof createAdminClient>,
+  funderId: string,
+  hit: GrantsGovOpp,
+  current: ExistingRow | undefined,
+  focusAreaIds: string[]
+): Promise<'new' | 'updated' | 'unchanged'> {
+  const details = await fetchGrantsGovDetails(hit.id)
+  // Without details we can't tell what changed: keep the fuller version we have
+  if (!details && current?.description) return 'unchanged'
+
+  const title = decodeEntities(hit.title)
+  const sourceUrl = sourceUrlFor(hit.id)
+  const content = {
+    title,
+    ...(details?.columns ?? { amount_display: 'Varies', eligible_org_types: ['501c3'] }),
+    ...deadlineOf(hit.closeDate, details),
+    application_url: sourceUrl,
+    // Grants.gov doesn't say how much work an application takes
+    application_complexity: 'unknown',
+  }
+  const status = isNotAnApplication({ title, description: details?.columns.description, deadlineNote: details?.deadlineNote })
+    ? 'closed'
+    : mapStatus(hit.oppStatus, hit.closeDate)
+  const sourceHash = crypto.createHash('md5').update(JSON.stringify(content)).digest('hex')
+
+  if (current) {
+    // Dates move grants to closing soon and closed elsewhere: only a reopened
+    // or newly ruled-out listing needs its status written here
+    const statusChanged = (current.status === 'closed') !== (status === 'closed')
+    if (current.source_hash === sourceHash && !statusChanged) return 'unchanged'
+
+    const { error } = await supabase
+      .from('opportunities')
+      .update({ ...content, status, source_hash: sourceHash, updated_at: new Date().toISOString() })
+      .eq('id', current.id)
+    if (error) throw new Error(error.message)
+    return 'updated'
+  }
+
+  const row = {
+    ...content,
+    funder_id: funderId,
+    opportunity_type: 'grant',
+    status,
+    amount_exact: null,
+    eligible_geography: ['US'],
+    eligible_populations: [],
+    geo_scope_display: 'United States',
+    source_url: sourceUrl,
+    source_hash: sourceHash,
+    is_featured: false,
+    is_verified: true, // Official government data
+  }
+  const slug = generateSlug('grants-gov', title)
+  const insert = (slug: string) => supabase.from('opportunities').insert({ ...row, slug }).select('id').single()
+
+  let { data: created, error } = await insert(slug)
+  // Another listing has the same title, often last year's round of the same program
+  if (error?.code === '23505') ({ data: created, error } = await insert(`${slug}-${hit.id}`))
+  if (error || !created) throw new Error(error?.message ?? 'Insert returned nothing')
+
+  if (focusAreaIds.length > 0) {
+    const { error: linkError } = await supabase
+      .from('opportunity_focus_areas')
+      .insert(focusAreaIds.map((id) => ({ opportunity_id: created.id, focus_area_id: id })))
+    if (linkError) throw new Error(`Focus areas: ${linkError.message}`)
+  }
+  return 'new'
+}
+
+/** Many agencies leave the close date empty and explain in words that applications are always open. */
+function deadlineOf(closeDate: string, details: GrantsGovDetails | null) {
+  const date = parseGrantsGovDate(closeDate)
+  if (date) return { deadline_type: 'fixed', deadline_date: date, deadline_display: closeDate }
+
+  const alwaysOpen = /\b(rolling|ongoing|continu\w+|no (application )?(submission )?deadlines?)\b/i.test(details?.deadlineNote ?? '')
+  return {
+    deadline_type: alwaysOpen ? 'rolling' : 'unknown',
+    deadline_date: null,
+    deadline_display: alwaysOpen ? 'Any time' : 'Not specified',
+  }
+}
+
+function sourceUrlFor(opportunityId: string): string {
+  return `https://www.grants.gov/search-results-detail/${opportunityId}`
 }
 
 /**
@@ -365,14 +342,12 @@ function mapStatus(oppStatus: string, closeDate: string): string {
   if (oppStatus === 'closed' || oppStatus === 'archived') return 'closed'
   if (oppStatus === 'forecasted') return 'upcoming'
 
-  // Check if closing soon (within 14 days)
-  if (closeDate) {
-    const deadline = parseGrantsGovDate(closeDate)
-    if (deadline) {
-      const daysLeft = (new Date(deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-      if (daysLeft <= 14 && daysLeft > 0) return 'closing_soon'
-      if (daysLeft <= 0) return 'closed'
-    }
+  const deadline = parseGrantsGovDate(closeDate)
+  if (deadline) {
+    const today = new Date().toISOString().slice(0, 10)
+    const daysLeft = (Date.parse(deadline) - Date.parse(today)) / 86_400_000
+    if (daysLeft < 0) return 'closed' // Still open on the day itself
+    if (daysLeft <= 14) return 'closing_soon'
   }
 
   return 'open'

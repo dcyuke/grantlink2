@@ -1,135 +1,63 @@
 import type { Metadata } from 'next'
-import { Search, Heart, Mail, User, Building2 } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 
 export const metadata: Metadata = {
-  title: 'About | GrantLink',
-  description:
-    'GrantLink is the nonprofit back office — find funding, measure impact, and tell your story, all in one place.',
+  title: 'About',
+  description: 'GrantLink is a free grant search for small and mid-sized nonprofits. No account needed.',
 }
 
 export default function AboutPage() {
   return (
-    <div>
-      {/* Hero */}
-      <div className="container mx-auto px-4 pb-16 pt-20 md:pt-28">
-        <div className="mx-auto max-w-3xl text-center">
-          <p className="mb-4 text-sm font-medium tracking-widest uppercase text-muted-foreground/60">
-            About
-          </p>
-          <h1 className="mb-6 font-serif text-4xl font-bold text-foreground md:text-5xl lg:text-6xl">
-            About GrantLink
-          </h1>
-          <p className="mx-auto max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            Free grant search for small and mid-sized nonprofits.
-          </p>
-        </div>
-      </div>
+    <div className="page max-w-3xl pt-12 sm:pt-20">
+      <h1 className="font-serif text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">About GrantLink</h1>
+      <p className="mt-5 text-xl leading-relaxed text-foreground/85">
+        Free grant search for small and mid-sized nonprofits.
+      </p>
 
-      <div className="container mx-auto px-4 pb-20">
-        <div className="mx-auto max-w-3xl">
-          <div className="space-y-16">
-            <section>
-              <div className="mb-4 flex items-center gap-3">
-                <Heart className="h-5 w-5 text-primary" />
-                <h2 className="font-serif text-2xl font-semibold text-foreground">Our Mission</h2>
-              </div>
-              <p className="text-muted-foreground leading-relaxed">
-                To serve and empower small and mid-sized nonprofits to achieve extraordinary impact.
-              </p>
-            </section>
+      <section className="prose-block mt-12">
+        <h2>How the list is kept</h2>
+        <ul>
+          <li>
+            <strong className="font-medium">Federal grants</strong> come straight from Grants.gov. Every night we re-read each one
+            and remove any that were withdrawn or closed.
+          </li>
+          <li>
+            <strong className="font-medium">Foundation and company grants</strong> are read by hand on the funder’s own website
+            before they’re added. Every night we check that the page still shows the same dates, and take the grant down if it doesn’t.
+          </li>
+        </ul>
+        <p>We leave out programs that are by invitation only. Still, always check with the funder before you apply.</p>
+      </section>
 
-            <section>
-              <div className="mb-6 flex items-center gap-3">
-                <Search className="h-5 w-5 text-primary" />
-                <h2 className="font-serif text-2xl font-semibold text-foreground">What We Offer</h2>
-              </div>
-              <div className="grid gap-6 sm:grid-cols-2">
-                {[
-                  { title: 'Grant Discovery', desc: 'Search open grants, fellowships, prizes, and corporate giving programs. Filter by amount, deadline, focus area, and eligibility.' },
-                  { title: 'Partner Matcher', desc: 'Find corporate funders aligned with your focus areas and partnership style.' },
-                  { title: 'Readiness Assessment', desc: 'A quick self-assessment to identify where your org stands for grant applications.' },
-                ].map((item) => (
-                  <div key={item.title} className="border-t border-border pt-4">
-                    <h3 className="mb-1 font-medium text-foreground">{item.title}</h3>
-                    <p className="text-sm leading-relaxed text-muted-foreground">{item.desc}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          </div>
+      <section className="prose-block mt-12">
+        <h2>
+          A note from{' '}
+          <a href="https://www.linkedin.com/in/drewyukelson/" target="_blank" rel="noopener noreferrer" className="text-link">
+            Drew Yukelson
+          </a>
+        </h2>
+        <p>
+          Stretching every dollar has always defined nonprofit work, but demonstrating effectiveness and securing funding is now
+          more critical than ever.
+        </p>
+        <p>
+          Small and mid-sized nonprofits often have a deep understanding of the challenges they address, but not always the budget
+          or bandwidth to maximize their impact. GrantLink is here to help even the smallest teams find funding.
+        </p>
+      </section>
 
-          <section className="mt-16">
-            <div className="mb-4 flex items-center gap-3">
-              <User className="h-5 w-5 text-primary" />
-              <h2 className="font-serif text-2xl font-semibold text-foreground">
-                A Note from the Creator:{' '}
-                <a
-                  href="https://www.linkedin.com/in/drewyukelson/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  Drew Yukelson
-                </a>
-              </h2>
-            </div>
-            <div className="rounded-2xl border border-border/60 bg-card p-8">
-              <p className="mb-4 text-muted-foreground leading-relaxed">
-                Stretching every dollar has always defined nonprofit work, but
-                demonstrating effectiveness and securing funding is now more critical
-                than ever.
-              </p>
-              <p className="text-muted-foreground leading-relaxed">
-                Small and mid-sized nonprofits often have a deep understanding of the
-                challenges they address, but not always the budget or bandwidth to
-                maximize their impact. GrantLink supports these organizations by
-                delivering a connected suite of solutions that enable even the smallest
-                teams to operate with efficiency and effectiveness.
-              </p>
-            </div>
-          </section>
+      <section className="prose-block mt-12">
+        <h2>Get in touch</h2>
+        <p>
+          Questions, corrections or a grant we’re missing? Write to{' '}
+          <a href="mailto:grantlinkfeedback@gmail.com" className="text-link">grantlinkfeedback@gmail.com</a>.
+        </p>
+      </section>
 
-          <section className="mt-16">
-            <div className="mb-4 flex items-center gap-3">
-              <Mail className="h-5 w-5 text-primary" />
-              <h2 className="font-serif text-2xl font-semibold text-foreground">Get in Touch</h2>
-            </div>
-            <p className="text-muted-foreground leading-relaxed">
-              Have feedback, suggestions, or want to submit a funding opportunity?
-              Reach us at{' '}
-              <a
-                href="mailto:grantlinkfeedback@gmail.com"
-                className="font-medium text-primary hover:underline"
-              >
-                grantlinkfeedback@gmail.com
-              </a>. We&apos;d love to hear from you.
-            </p>
-          </section>
-
-          <div className="mt-16 rounded-2xl border border-primary/20 bg-primary/5 p-10 text-center">
-            <h2 className="mb-2 font-serif text-2xl font-semibold text-foreground">Ready to get started?</h2>
-            <p className="mb-6 text-muted-foreground">
-              Set up your organization profile and let every tool work for you.
-            </p>
-            <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button asChild size="lg" className="gap-2 rounded-full px-6">
-                <Link href="/organization">
-                  <Building2 className="h-4 w-4" />
-                  Set Up Your Profile
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="gap-2 rounded-full px-6">
-                <Link href="/search" prefetch={false}>
-                  <Search className="h-4 w-4" />
-                  Browse Grants
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <Button asChild size="lg" className="mt-12">
+        <Link href="/search" prefetch={false}>Find grants</Link>
+      </Button>
     </div>
   )
 }

@@ -143,7 +143,7 @@ export function ImpactReport() {
 
   if (!config) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
+      <div className="page py-16 text-center">
         <BarChart3 className="mx-auto mb-4 h-10 w-10 text-muted-foreground/40" />
         <h2 className="mb-2 font-serif text-xl font-semibold text-foreground">
           No Impact Data
@@ -169,7 +169,7 @@ export function ImpactReport() {
 
   if (!showPreview) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="page py-8">
         <div className="mx-auto max-w-2xl">
           <Link
             href="/impact/dashboard"
@@ -274,7 +274,7 @@ export function ImpactReport() {
     <div>
       {/* Toolbar — hidden in print */}
       <div className="border-b border-border/40 bg-background print:hidden">
-        <div className="container mx-auto flex items-center justify-between px-4 py-3">
+        <div className="page flex items-center justify-between py-3">
           <button
             onClick={() => setShowPreview(false)}
             className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -290,7 +290,7 @@ export function ImpactReport() {
       </div>
 
       {/* Printable report */}
-      <div className="report-content container mx-auto max-w-3xl px-4 py-10 print:max-w-none print:px-8">
+      <div className="report-content page max-w-3xl py-10 print:max-w-none print:px-8">
         {/* Report header */}
         <div className="mb-10 border-b border-border/30 pb-8 text-center" style={{ breakInside: 'avoid' }}>
           <h1 className="mb-2 font-serif text-3xl font-bold text-foreground md:text-4xl">

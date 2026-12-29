@@ -107,7 +107,7 @@ export function PartnerMatcher() {
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Filter className="h-4 w-4" />
-              Filter Partners
+              Narrow it down
             </h2>
             {hasFilters && (
               <button

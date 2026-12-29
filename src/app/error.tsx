@@ -10,7 +10,7 @@ export default function Error({
   reset: () => void
 }) {
   return (
-    <div className="container mx-auto flex flex-col items-center justify-center px-4 py-24 text-center">
+    <div className="page flex flex-col items-center justify-center py-24 text-center">
       <h1 className="mb-2 text-2xl font-bold text-foreground">
         Something went wrong.
       </h1>

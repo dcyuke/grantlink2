@@ -10,11 +10,19 @@ interface CalendarEvent {
   url?: string
 }
 
+/** An all-day event as YYYYMMDD: the end date is the day after. */
+function allDayRange(date: string): { start: string; end: string } {
+  const start = new Date(`${date.slice(0, 10)}T00:00:00Z`)
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000)
+  const compact = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, '')
+  return { start: compact(start), end: compact(end) }
+}
+
 /**
  * Generate an .ics file content string for a grant deadline.
  */
 export function generateICS(event: CalendarEvent): string {
-  const dateStr = event.date.replace(/-/g, '')
+  const { start, end } = allDayRange(event.date)
 
   // Format description: plain text, escaped per ICS spec
   const desc = escapeICS(event.description)
@@ -31,8 +39,9 @@ export function generateICS(event: CalendarEvent): string {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `DTSTART;VALUE=DATE:${dateStr}`,
-    `DTEND;VALUE=DATE:${dateStr}`,
+    `DTSTART;VALUE=DATE:${start}`,
+    `DTEND;VALUE=DATE:${end}`,
+    `UID:${start}-${slugify(event.title)}@grantlink.org`,
     `DTSTAMP:${stamp}`,
     `SUMMARY:${title}`,
     `DESCRIPTION:${desc}`,
@@ -60,12 +69,12 @@ export function generateICS(event: CalendarEvent): string {
  * Generate a Google Calendar add-event URL.
  */
 export function generateGoogleCalendarUrl(event: CalendarEvent): string {
-  const dateStr = event.date.replace(/-/g, '')
+  const { start, end } = allDayRange(event.date)
 
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: event.title,
-    dates: `${dateStr}/${dateStr}`,
+    dates: `${start}/${end}`,
     details: event.description + (event.url ? `\n\nApply: ${event.url}` : ''),
     ...(event.url ? { sprop: `website:${event.url}` } : {}),
   })

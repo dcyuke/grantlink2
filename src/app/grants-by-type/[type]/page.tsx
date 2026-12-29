@@ -1,12 +1,10 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { PageTint } from '@/components/layout/page-tint'
-import { OpportunityCard } from '@/components/opportunity/opportunity-card'
-import { GrantAlertCTA } from '@/components/opportunity/grant-alert-cta'
+import { GrantList } from '@/components/opportunity/grant-list'
+import { AlertSignup } from '@/components/alert-signup'
 import { searchOpportunities } from '@/lib/data'
 import { OPPORTUNITY_TYPE_LABELS, FOCUS_AREAS } from '@/lib/constants'
 import { safeJsonLd } from '@/lib/safe-json-ld'
-import { ArrowRight } from 'lucide-react'
 import type { Metadata } from 'next'
 import type { OpportunityType } from '@/types/opportunity'
 
@@ -22,8 +20,6 @@ export async function generateStaticParams() {
 interface PageProps {
   params: Promise<{ type: string }>
 }
-
-const VALID_TYPES = Object.keys(OPPORTUNITY_TYPE_LABELS) as OpportunityType[]
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { type } = await params
@@ -73,86 +69,41 @@ export default async function GrantsByTypePage({ params }: PageProps) {
   }
 
   return (
-    <div className="relative container mx-auto px-4 py-6">
-      <PageTint color="oklch(0.75 0.12 160 / 0.20)" />
+    <div className="page pt-8 sm:pt-12">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
-      {/* Hero */}
-      <div className="mb-8 rounded-xl bg-primary/5 px-6 py-10 text-center">
-        <h1 className="mb-2 text-2xl font-bold text-foreground md:text-3xl">
-          {label} Opportunities
-        </h1>
-        <p className="mx-auto max-w-lg text-sm text-muted-foreground">
-          Browse {totalCount.toLocaleString()} {label.toLowerCase()} opportunit{totalCount === 1 ? 'y' : 'ies'} from
-          foundations, corporations, and government agencies.
-        </p>
+      <h1 className="section-title sm:text-5xl">{label} Opportunities</h1>
+      <p className="mt-3 text-lg text-muted-foreground">
+        {totalCount.toLocaleString()} open {totalCount === 1 ? 'grant' : 'grants'}, checked every day.
+      </p>
+
+      {opportunities.length > 0 && (
+        <div className="mt-8">
+          <GrantList grants={opportunities} />
+        </div>
+      )}
+      {totalCount > opportunities.length && (
+        <Link href={`/search?types=${type}`} prefetch={false} className="text-link mt-5 inline-block">
+          See all {totalCount.toLocaleString()}
+        </Link>
+      )}
+
+      <div className="mt-16">
+        <AlertSignup />
       </div>
 
-      {/* Results */}
-      {opportunities.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {opportunities.map((opp) => (
-            <OpportunityCard key={opp.id} opportunity={opp} />
+      <section className="mt-20">
+        <h2 className="section-title">Browse by cause</h2>
+        <ul className="mt-6 flex flex-wrap gap-x-7 gap-y-3 text-[17px]">
+          {FOCUS_AREAS.map((other) => (
+            <li key={other.slug}>
+              <Link href={`/grants-for/${other.slug}`} prefetch={false} className="text-link">{other.name}</Link>
+            </li>
           ))}
-        </div>
-      ) : (
-        <div className="rounded-xl border border-dashed border-border py-12 text-center">
-          <p className="text-sm text-muted-foreground">
-            No open {label.toLowerCase()} opportunities right now.
-          </p>
-        </div>
-      )}
-
-      {totalCount > 12 && (
-        <div className="mt-6 text-center">
-          <Link
-            href={`/search?types=${type}`}
-            prefetch={false}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80"
-          >
-            View all {totalCount.toLocaleString()} opportunities
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      )}
-
-      {/* Browse by focus area */}
-      <section className="mt-12">
-        <h2 className="mb-4 text-lg font-semibold text-foreground">Browse by Focus Area</h2>
-        <div className="flex flex-wrap gap-2">
-          {FOCUS_AREAS.map((area) => (
-            <Link
-              key={area.slug}
-              href={`/grants-for/${area.slug}`}
-              className="rounded-full border border-border/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
-            >
-              {area.name}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Other types */}
-      <section className="mt-8">
-        <h2 className="mb-4 text-lg font-semibold text-foreground">Other Funding Types</h2>
-        <div className="flex flex-wrap gap-2">
-          {VALID_TYPES.filter((t) => t !== type).map((t) => (
-            <Link
-              key={t}
-              href={`/grants-by-type/${t}`}
-              className="rounded-full border border-border/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
-            >
-              {OPPORTUNITY_TYPE_LABELS[t]}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-8">
-        <GrantAlertCTA focusAreaSlugs={[]} />
+        </ul>
       </section>
     </div>
   )

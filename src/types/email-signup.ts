@@ -1,17 +1,13 @@
 import { z } from 'zod'
 
-export const alertPreferenceSchema = z.enum(['similar_only', 'all_grants'])
+const emailSchema = z.string().trim().max(254).email('Please enter a valid email address')
 
 export const emailSignupSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  focusAreas: z.array(z.string()).optional(),
-  alertPreference: alertPreferenceSchema.optional().default('all_grants'),
+  email: emailSchema,
+  focusAreas: z.array(z.string()).max(30).optional(),
 })
 
-export type AlertPreference = z.infer<typeof alertPreferenceSchema>
-export type EmailSignupData = z.infer<typeof emailSignupSchema>
-
-export interface StoredSignup extends EmailSignupData {
-  id: string
-  createdAt: string
-}
+export const emailGrantSchema = z.object({
+  email: emailSchema,
+  slug: z.string().min(1).max(200),
+})

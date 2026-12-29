@@ -41,61 +41,47 @@ export function daysUntil(dateStr: string | null): number | null {
   return Math.ceil(diffMs / (1000 * 60 * 60 * 24))
 }
 
-export function getDeadlineUrgency(dateStr: string | null): 'urgent' | 'soon' | 'normal' | 'none' {
-  const days = daysUntil(dateStr)
-  if (days === null) return 'none'
-  if (days < 0) return 'none'
-  if (days <= 14) return 'urgent'
-  if (days <= 45) return 'soon'
-  return 'normal'
+type DeadlineFields = {
+  deadline_type: string
+  deadline_date: string | null
+  deadline_display: string | null
+  open_date?: string | null
 }
 
-/**
- * Check if a date string is within the last 7 days.
- * Pre-computes the cutoff at module load to avoid calling Date.now() during render.
- */
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
-let _weekAgoCutoff = Date.now() - SEVEN_DAYS_MS
+// Open-ended federal programs are listed with deadlines decades away
+const PLACEHOLDER_DEADLINE_DAYS = 5 * 365
 
-export function isWithinLastWeek(dateStr: string): boolean {
-  // Refresh cutoff if it's stale (older than 1 hour) to stay accurate over long sessions
-  const now = Date.now()
-  if (now - _weekAgoCutoff > SEVEN_DAYS_MS + 3600000) {
-    _weekAgoCutoff = now - SEVEN_DAYS_MS
-  }
-  return new Date(dateStr).getTime() > _weekAgoCutoff
+/** True if the grant is due on a real, fixed date. */
+export function hasSetDeadline(opp: Pick<DeadlineFields, 'deadline_date'>): boolean {
+  const days = daysUntil(opp.deadline_date)
+  return days !== null && days <= PLACEHOLDER_DEADLINE_DAYS
 }
 
-/**
- * Determine if a grant opportunity is good for first-time applicants.
- * Criteria: simple complexity, smaller amounts, no LOI required, standard org types.
- */
-export function isFirstTimeFriendly(opp: {
-  application_complexity: string
-  amount_max: number | null
-  amount_exact: number | null
-  requires_loi?: boolean
-}): boolean {
-  // Complex applications are not first-time friendly
-  if (opp.application_complexity === 'complex') return false
+/** "Jan 31, 2027" */
+export function formatDate(date: string): string {
+  return new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  })
+}
 
-  // Very large grants (over $100K) are typically not beginner-friendly
-  const maxAmount = opp.amount_max ?? opp.amount_exact ?? null
-  if (maxAmount !== null && maxAmount > 10000000) return false // $100K in cents
+/** The date applications open, if that is still to come. */
+export function opensLater(opp: Pick<DeadlineFields, 'open_date'>): string | null {
+  if (!opp.open_date) return null
+  return opp.open_date.slice(0, 10) > new Date().toISOString().slice(0, 10) ? opp.open_date : null
+}
 
-  // Requiring an LOI is extra work for first-timers
-  if (opp.requires_loi) return false
+/** When a grant is due, in words. */
+export function deadlineLabel(opp: DeadlineFields): string {
+  if (opp.deadline_date && hasSetDeadline(opp)) return formatDate(opp.deadline_date)
+  if (opp.deadline_type === 'rolling' || opp.deadline_type === 'continuous') return 'Any time'
+  if (opp.deadline_date) return 'No set deadline'
+  const display = opp.deadline_display?.trim()
+  return display && !/^(not specified|tbd)$/i.test(display) ? display : 'See funder\u2019s page'
+}
 
-  // Simple complexity is always first-time friendly
-  if (opp.application_complexity === 'simple') return true
-
-  // Moderate complexity with smaller amounts is also friendly
-  if (opp.application_complexity === 'moderate') {
-    if (maxAmount === null) return false
-    return maxAmount <= 5000000 // $50K in cents
-  }
-
-  return false
+/** Who a grant is from, in plain words: federal listings all come through one portal. */
+export function funderLabel(opp: { funder_name: string | null; funder_slug: string | null }): string | null {
+  return opp.funder_slug === 'grants-gov' ? 'US federal government' : opp.funder_name
 }
 
 /**

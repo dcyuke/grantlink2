@@ -24,7 +24,8 @@ export function SortSelect() {
     <select
       value={current}
       onChange={(e) => handleChange(e.target.value)}
-      className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none transition-colors focus:border-primary/40"
+      aria-label="Sort by"
+      className="field w-auto min-w-0 flex-1 sm:flex-none"
     >
       {SORT_OPTIONS.map((option) => (
         <option key={option.value} value={option.value}>

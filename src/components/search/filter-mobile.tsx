@@ -3,32 +3,32 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
+  Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger,
 } from '@/components/ui/sheet'
 import { FilterPanel } from './filter-panel'
-import { OrgProfilePanel } from './org-profile-panel'
 
-export function FilterMobile() {
+export function FilterMobile({ resultCount }: { resultCount: number }) {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="sm" className="lg:hidden">
-          <SlidersHorizontal className="mr-2 h-4 w-4" />
+        <Button variant="outline" size="lg" className="lg:hidden">
+          <SlidersHorizontal />
           Filters
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-80 overflow-y-auto">
+      <SheetContent side="left" className="w-[min(22rem,90vw)] gap-0">
         <SheetHeader>
-          <SheetTitle>Filters</SheetTitle>
+          <SheetTitle className="font-serif text-2xl">Filters</SheetTitle>
+          <SheetDescription className="sr-only">Narrow down the list of grants</SheetDescription>
         </SheetHeader>
-        <div className="mt-4 space-y-4">
-          <OrgProfilePanel />
+        <div className="flex-1 overflow-y-auto px-4 pb-6">
           <FilterPanel />
         </div>
+        <SheetFooter className="border-t border-border">
+          <SheetClose asChild>
+            <Button size="lg">Show {resultCount} {resultCount === 1 ? 'grant' : 'grants'}</Button>
+          </SheetClose>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   )

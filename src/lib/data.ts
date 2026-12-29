@@ -2,7 +2,7 @@ import type { OpportunityListItem, OpportunityDetail, FocusArea, FunderDetail, F
 import { unstable_cache } from 'next/cache'
 import { createPublicClient } from '@/lib/supabase/public'
 import { isMedicalResearchGrant } from '@/lib/relevance'
-import { decodeEntities, isOpenForApplications } from '@/lib/utils'
+import { daysUntil, decodeEntities, hasSetDeadline, isOpenForApplications } from '@/lib/utils'
 
 // This module provides data access functions powered by Supabase.
 
@@ -90,7 +90,7 @@ async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListIt
     .select(`
       id, slug, title, summary, opportunity_type, status,
       amount_min, amount_max, amount_exact, amount_display,
-      deadline_type, deadline_date, deadline_display,
+      deadline_type, deadline_date, deadline_display, open_date,
       eligible_org_types, eligible_geography, eligible_populations,
       geo_scope_display, application_url, application_complexity,
       is_featured, is_verified, created_at,
@@ -98,6 +98,8 @@ async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListIt
       opportunity_focus_areas ( focus_areas ( name, slug ) )
     `)
     .eq('is_verified', true)
+    // Closed grants are most of the table, and Supabase returns 1,000 rows at most
+    .neq('status', 'closed')
 
   if (error) throw error
 
@@ -119,6 +121,7 @@ async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListIt
       deadline_type: row.deadline_type as OpportunityListItem['deadline_type'],
       deadline_date: row.deadline_date as string | null,
       deadline_display: row.deadline_display as string | null,
+      open_date: row.open_date as string | null,
       eligible_org_types: row.eligible_org_types as string[] | null,
       eligible_geography: row.eligible_geography as string[] | null,
       eligible_populations: row.eligible_populations as string[] | null,
@@ -138,11 +141,6 @@ async function fetchAllOpportunityListItemsUncached(): Promise<OpportunityListIt
   })
 }
 
-export async function getFeaturedOpportunities(): Promise<OpportunityListItem[]> {
-  const all = await getOpenOpportunities()
-  return all.filter((opp) => opp.is_featured).slice(0, 6)
-}
-
 /** Shown in search and lists: can still be applied for, and suits nonprofits. */
 function isListed(opp: OpportunityListItem): boolean {
   return (
@@ -155,6 +153,16 @@ function isListed(opp: OpportunityListItem): boolean {
 export async function getOpenOpportunities(): Promise<OpportunityListItem[]> {
   const all = await fetchAllOpportunityListItems()
   return all.filter(isListed)
+}
+
+function isFederal(opp: OpportunityListItem): boolean {
+  return opp.funder_type === 'government_federal'
+}
+
+/** Soonest first, then grants without a set date. */
+function compareDeadlines(a: OpportunityListItem, b: OpportunityListItem): number {
+  const key = (opp: OpportunityListItem) => (hasSetDeadline(opp) ? opp.deadline_date! : '9999')
+  return key(a).localeCompare(key(b))
 }
 
 export interface SearchFilters {
@@ -170,7 +178,6 @@ export interface SearchFilters {
   complexity?: string[]
   newThisWeek?: boolean
   geography?: string[]
-  firstTimeFriendly?: boolean
   sort?: string
   page?: number
   pageSize?: number
@@ -186,15 +193,14 @@ export async function searchOpportunities(filters: SearchFilters): Promise<{
 
   // Text search
   if (filters.q) {
-    const q = filters.q.toLowerCase()
-    results = results.filter(
-      (opp) =>
-        opp.title.toLowerCase().includes(q) ||
-        opp.summary?.toLowerCase().includes(q) ||
-        opp.funder_name?.toLowerCase().includes(q) ||
-        opp.focus_area_names.some((fa) => fa.toLowerCase().includes(q)) ||
-        opp.geo_scope_display?.toLowerCase().includes(q)
-    )
+    // Every word has to appear somewhere, in any order
+    const words = filters.q.toLowerCase().split(/\s+/).filter(Boolean)
+    results = results.filter((opp) => {
+      const text = [opp.title, opp.summary, opp.funder_name, opp.geo_scope_display, ...opp.focus_area_names]
+        .join(' ')
+        .toLowerCase()
+      return words.every((word) => text.includes(word))
+    })
   }
 
   // Type filter
@@ -273,39 +279,18 @@ export async function searchOpportunities(filters: SearchFilters): Promise<{
     results = results.filter((opp) => opp.created_at >= weekAgo)
   }
 
-  // Geography filter — match against eligible_geography and geo_scope_display
+  // Geography filter: nationwide grants are open to every state
   if (filters.geography?.length) {
     results = results.filter((opp) => {
-      // If "US" is selected and opportunity is national, include it
-      const geos = opp.eligible_geography ?? []
-      const display = (opp.geo_scope_display ?? '').toLowerCase()
-
-      return filters.geography!.some((geo) => {
-        // Direct match in eligible_geography array
-        if (geos.includes(geo)) return true
-        // National US grants match any US state filter
-        if (geos.includes('US') || display.includes('united states') || display.includes('national')) return true
-        // Match state name in geo_scope_display
-        if (display.includes(geo.toLowerCase())) return true
-        return false
-      })
+      const places = opp.eligible_geography ?? []
+      return places.includes('US') || filters.geography!.some((geo) => places.includes(geo))
     })
-  }
-
-  // First-time friendly filter
-  if (filters.firstTimeFriendly) {
-    const { isFirstTimeFriendly } = await import('@/lib/utils')
-    results = results.filter((opp) => isFirstTimeFriendly(opp))
   }
 
   // Sort
   const sort = filters.sort || 'relevance'
   if (sort === 'deadline_asc') {
-    results.sort((a, b) => {
-      if (!a.deadline_date) return 1
-      if (!b.deadline_date) return -1
-      return new Date(a.deadline_date).getTime() - new Date(b.deadline_date).getTime()
-    })
+    results.sort(compareDeadlines)
   } else if (sort === 'deadline_desc') {
     results.sort((a, b) => {
       if (!a.deadline_date) return 1
@@ -324,13 +309,15 @@ export async function searchOpportunities(filters: SearchFilters): Promise<{
       const bMin = b.amount_min ?? b.amount_exact ?? b.amount_max ?? 0
       return aMin - bMin
     })
+  } else if (sort === 'newest') {
+    results.sort((a, b) => b.created_at.localeCompare(a.created_at))
   } else {
-    // relevance or newest: featured first, then by status
-    results.sort((a, b) => {
-      if (a.is_featured && !b.is_featured) return -1
-      if (!a.is_featured && b.is_featured) return 1
-      return 0
-    })
+    // Best for small nonprofits: foundation grants before federal ones, which
+    // take far more work to win. Within each, the soonest deadline first.
+    results.sort(
+      (a, b) =>
+        Number(isFederal(a)) - Number(isFederal(b)) || compareDeadlines(a, b) || a.title.localeCompare(b.title)
+    )
   }
 
   const totalCount = results.length
@@ -427,60 +414,24 @@ export async function getOpportunityBySlug(slug: string): Promise<OpportunityDet
   }
 }
 
-export async function getOpportunityStats() {
-  const supabase = createPublicClient()
-
-  const [opps, fundrs, fas] = await Promise.all([
-    supabase.from('opportunities').select('id', { count: 'exact', head: true }).eq('is_verified', true),
-    supabase.from('funders').select('id', { count: 'exact', head: true }).eq('is_verified', true),
-    supabase.from('focus_areas').select('id', { count: 'exact', head: true }),
-  ])
-
-  return {
-    opportunityCount: opps.count ?? 0,
-    funderCount: fundrs.count ?? 0,
-    focusAreaCount: fas.count ?? 0,
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Homepage aggregated data (one fetch, many sections)
-// ---------------------------------------------------------------------------
-
 export interface HomepageData {
-  featured: OpportunityListItem[]
+  opportunityCount: number
+  /** Foundation and company grants, which suit small nonprofits best. */
+  foundation: OpportunityListItem[]
+  foundationCount: number
   closingSoon: OpportunityListItem[]
   recentlyAdded: OpportunityListItem[]
-  opportunityCount: number
-  funderCount: number
-  totalFundingDisplay: string
-  deadlinesThisMonth: number
-  topFunders: { name: string; slug: string }[]
-  lastUpdated: string | null
+  /** Open grants per focus area slug. */
+  focusAreaCounts: Record<string, number>
+  lastChecked: string | null
 }
 
-function formatFundingTotal(cents: number): string {
-  const dollars = cents / 100
-  if (dollars >= 1_000_000_000) return `$${(dollars / 1_000_000_000).toFixed(1)}B+`
-  if (dollars >= 1_000_000) return `$${Math.round(dollars / 1_000_000)}M+`
-  if (dollars >= 1_000) return `$${Math.round(dollars / 1_000)}K+`
-  if (dollars > 0) return `$${Math.round(dollars).toLocaleString()}`
-  return '$0'
-}
+const HOMEPAGE_LIST_SIZE = 5
 
 export async function getHomepageData(): Promise<HomepageData> {
   const supabase = createPublicClient()
-
-  // Fetch opportunity items + funder data in parallel
-  const [openItems, fundersResult, topFundersResult, lastUpdatedResult] = await Promise.all([
+  const [open, lastUpdated] = await Promise.all([
     getOpenOpportunities(),
-    supabase.from('funders').select('id', { count: 'exact', head: true }).eq('is_verified', true),
-    supabase
-      .from('funders')
-      .select('name, slug')
-      .eq('is_verified', true)
-      .order('total_giving', { ascending: false, nullsFirst: false })
-      .limit(12),
     supabase
       .from('opportunities')
       .select('updated_at')
@@ -488,63 +439,41 @@ export async function getHomepageData(): Promise<HomepageData> {
       .order('updated_at', { ascending: false })
       .limit(1),
   ])
+  if (lastUpdated.error) throw lastUpdated.error
 
-  const queryError = fundersResult.error ?? topFundersResult.error ?? lastUpdatedResult.error
-  if (queryError) throw queryError
+  const byDeadline = [...open].sort(compareDeadlines)
+  const foundation = byDeadline.filter((opp) => !isFederal(opp))
+  // One program can be posted several times under the same name, once per region
+  const federal = byDeadline.filter(
+    (opp, i) => isFederal(opp) && byDeadline.findIndex((other) => other.title === opp.title) === i
+  )
 
-  const now = new Date()
-
-  // Featured (rotated daily by cron)
-  const featured = openItems.filter((opp) => opp.is_featured).slice(0, 6)
-
-  // Closing soon — deadline within next 14 days, sorted soonest first
-  const fourteenDays = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)
-  const closingSoon = openItems
-    .filter((opp) => {
-      if (!opp.deadline_date) return false
-      const d = new Date(opp.deadline_date)
-      return d >= now && d <= fourteenDays && (opp.status === 'open' || opp.status === 'closing_soon')
-    })
-    .sort((a, b) => new Date(a.deadline_date!).getTime() - new Date(b.deadline_date!).getTime())
-    .slice(0, 6)
-
-  // Recently added — last 7 days, newest first
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-  const recentlyAdded = openItems
-    .filter((opp) => new Date(opp.created_at) >= sevenDaysAgo)
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    .slice(0, 6)
-
-  // Deadlines this month
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
-  const deadlinesThisMonth = openItems.filter((opp) => {
-    if (!opp.deadline_date) return false
-    const d = new Date(opp.deadline_date)
-    return d >= now && d <= endOfMonth && (opp.status === 'open' || opp.status === 'closing_soon')
-  }).length
-
-  // Total funding available (sum of max amounts, in cents)
-  let totalCents = 0
-  for (const opp of openItems) {
-    const amt = opp.amount_max ?? opp.amount_exact ?? 0
-    if (amt > 0) totalCents += amt
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+  const focusAreaCounts: Record<string, number> = {}
+  for (const slug of open.flatMap((opp) => opp.focus_area_slugs)) {
+    focusAreaCounts[slug] = (focusAreaCounts[slug] ?? 0) + 1
   }
 
-  // Last updated (most recent updated_at across all opportunities)
-  const lastUpdated = (lastUpdatedResult.data?.[0]?.updated_at as string) ?? null
+  // The first list already shows foundation grants, so the others don't repeat them
+  const closingSoon = federal
+    .filter((opp) => {
+      const days = daysUntil(opp.deadline_date)
+      return days !== null && days >= 0 && days <= 30
+    })
+    .slice(0, HOMEPAGE_LIST_SIZE)
+  const recentlyAdded = federal
+    .filter((opp) => opp.created_at >= weekAgo && !closingSoon.includes(opp))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, HOMEPAGE_LIST_SIZE)
 
   return {
-    featured,
+    opportunityCount: open.length,
+    // Not everyone is in Baltimore or Jacksonville, so local programs stay in search
+    foundation: foundation.filter((opp) => opp.eligible_geography?.includes('US')).slice(0, HOMEPAGE_LIST_SIZE),
+    foundationCount: foundation.length,
     closingSoon,
     recentlyAdded,
-    opportunityCount: openItems.length,
-    funderCount: fundersResult.count ?? 0,
-    totalFundingDisplay: formatFundingTotal(totalCents),
-    deadlinesThisMonth,
-    topFunders: (topFundersResult.data ?? []).map((f) => ({
-      name: f.name as string,
-      slug: f.slug as string,
-    })),
-    lastUpdated,
+    focusAreaCounts,
+    lastChecked: lastUpdated.data[0]?.updated_at ?? null,
   }
 }

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { refreshPublicPages } from '@/lib/revalidate'
 import { runScraper, closeExpiredOpportunities, markClosingSoon } from '@/lib/scraper'
 import { fetchGrantsGov } from '@/lib/scraper/grants-gov'
-import { rotateFeaturedOpportunities } from '@/lib/scraper/rotate-featured'
+import { syncCuratedGrants } from '@/lib/scraper/sync-curated'
 import { validateOpportunityLinks } from '@/lib/scraper/validate-links'
 
 /**
@@ -48,9 +48,9 @@ async function handleScrape(request: Request) {
     console.log('[Cron] Fetching Grants.gov federal opportunities...')
     const grantsGovResults = await fetchGrantsGov()
 
-    // 5. Rotate featured opportunities on the homepage
-    console.log('[Cron] Rotating featured opportunities...')
-    const featuredResults = await rotateFeaturedOpportunities()
+    // 5. Publish the hand-checked foundation grants
+    console.log('[Cron] Syncing foundation grants...')
+    const curatedResults = await syncCuratedGrants()
 
     // Refresh cached pages now: link checking is slow and could hit the time limit
     refreshPublicPages()
@@ -70,12 +70,13 @@ async function handleScrape(request: Request) {
       expired_closed: closedCount,
       marked_closing_soon: closingSoonCount,
       funders_checked: scrapeResults.fundersChecked,
-      new_opportunities: scrapeResults.newOpportunities + grantsGovResults.newOpportunities,
-      updated_opportunities: scrapeResults.updatedOpportunities + grantsGovResults.updatedOpportunities,
+      new_opportunities: scrapeResults.newOpportunities + grantsGovResults.newOpportunities + curatedResults.newOpportunities,
+      updated_opportunities: scrapeResults.updatedOpportunities + grantsGovResults.updatedOpportunities + curatedResults.updatedOpportunities,
       grants_gov: {
         fetched: grantsGovResults.fetched,
         new: grantsGovResults.newOpportunities,
         updated: grantsGovResults.updatedOpportunities,
+        closed: grantsGovResults.closedOpportunities,
         errors: grantsGovResults.errors,
       },
       link_validation: {
@@ -84,7 +85,7 @@ async function handleScrape(request: Request) {
         dead_removed: linkResults.dead,
         errors: linkResults.errors.length,
       },
-      featured_rotated: featuredResults,
+      foundation_grants: curatedResults,
       scraper_errors: scrapeResults.errors,
     }
 

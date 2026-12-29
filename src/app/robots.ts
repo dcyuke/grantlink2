@@ -24,7 +24,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/',
         // '/search?' covers filter combinations: near-endless URLs that each
         // cost a server render. Plain /search stays crawlable.
-        disallow: ['/search?', '/api/', '/dashboard', '/admin', '/auth/', '/login', '/signup'],
+        disallow: ['/search?', '/api/', '/admin'],
       },
       {
         userAgent: BLOCKED_BOTS,

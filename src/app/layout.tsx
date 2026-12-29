@@ -15,7 +15,7 @@ const dmSans = DM_Sans({
 const crimsonText = Crimson_Text({
   variable: "--font-serif",
   subsets: ["latin"],
-  weight: ["400", "600", "700"],
+  weight: ["600", "700"],
 })
 
 const SITE_URL = "https://grantlink.org"

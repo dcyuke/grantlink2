@@ -11,8 +11,6 @@ import {
   Lightbulb,
   TrendingUp,
   Users,
-  Upload,
-  Database,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { getImpactConfig, IMPACT_CONFIG_EVENT } from '@/lib/impact-storage'
@@ -38,7 +36,7 @@ export function ImpactLanding() {
   return (
     <div>
       {/* Hero */}
-      <div className="container mx-auto px-4 pb-16 pt-16 md:pt-24">
+      <div className="page pb-16 pt-16 md:pt-24">
         <div className="mx-auto max-w-3xl text-center">
           <p className="mb-4 text-sm font-medium tracking-widest uppercase text-muted-foreground/60">
             Impact Measurement
@@ -79,38 +77,8 @@ export function ImpactLanding() {
         </div>
       </div>
 
-      {/* Data Import & View */}
-      <div className="container mx-auto px-4 pb-12">
-        <div className="mx-auto grid max-w-2xl gap-4 sm:grid-cols-2">
-          <Link
-            href="/impact/import"
-            className="flex gap-4 rounded-2xl border border-border/40 p-6 transition-colors hover:border-primary/30 hover:bg-primary/5"
-          >
-            <Upload className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-            <div>
-              <h3 className="mb-1 font-medium text-foreground">Import Data</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Upload CSV, Excel, or paste data — we&apos;ll organize it automatically.
-              </p>
-            </div>
-          </Link>
-          <Link
-            href="/impact/data"
-            className="flex gap-4 rounded-2xl border border-border/40 p-6 transition-colors hover:border-primary/30 hover:bg-primary/5"
-          >
-            <Database className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-            <div>
-              <h3 className="mb-1 font-medium text-foreground">View Imported Data</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Interactive charts and data tables from your imported datasets.
-              </p>
-            </div>
-          </Link>
-        </div>
-      </div>
-
       {/* M&E Plan Builder CTA */}
-      <div className="container mx-auto px-4 pb-16">
+      <div className="page pb-16">
         <div className="mx-auto max-w-2xl rounded-2xl border border-primary/20 bg-primary/5 p-8 text-center">
           <ClipboardList className="mx-auto mb-3 h-8 w-8 text-primary" />
           <h2 className="mb-2 font-serif text-xl font-semibold text-foreground">
@@ -130,7 +98,7 @@ export function ImpactLanding() {
       </div>
 
       {/* How it works */}
-      <div className="container mx-auto px-4 pb-20">
+      <div className="page pb-20">
         <div className="mx-auto max-w-4xl">
           <p className="mb-3 text-center text-sm font-medium tracking-widest uppercase text-muted-foreground/60">
             How-to
@@ -171,7 +139,7 @@ export function ImpactLanding() {
       </div>
 
       {/* Benefits */}
-      <div className="container mx-auto px-4 pb-20">
+      <div className="page pb-20">
         <div className="mx-auto max-w-3xl border-t border-border/30 pt-16">
           <h2 className="mb-10 text-center font-serif text-2xl font-semibold text-foreground">
             Built for Small &amp; Mid-Size Nonprofits
@@ -215,7 +183,7 @@ export function ImpactLanding() {
 
       {/* CTA */}
       {!hasConfig && (
-        <div className="container mx-auto px-4 pb-20">
+        <div className="page pb-20">
           <div className="mx-auto max-w-2xl border-t border-border/30 pt-16 text-center">
             <h2 className="mb-3 font-serif text-2xl font-semibold text-foreground">
               Start Building Your Evidence Base

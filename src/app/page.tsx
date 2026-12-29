@@ -1,14 +1,11 @@
+import Link from 'next/link'
+import { AlertSignup } from '@/components/alert-signup'
 import { HeroSection } from '@/components/home/hero-section'
-import { FeaturedGrid } from '@/components/home/featured-grid'
-import { ClosingSoonSection } from '@/components/home/closing-soon'
-import { RecentlyAddedSection } from '@/components/home/recently-added'
-import { CategoryCards } from '@/components/home/category-cards'
-import { LastUpdated } from '@/components/home/last-updated'
-import { EmailSignup } from '@/components/home/email-signup'
-import { AnimateOnScroll } from '@/components/ui/animate-on-scroll'
+import { GrantList } from '@/components/opportunity/grant-list'
 import { getHomepageData } from '@/lib/data'
-import { FOCUS_AREAS } from '@/lib/constants'
+import { FOCUS_AREAS, FUNDER_PRESETS } from '@/lib/constants'
 import { safeJsonLd } from '@/lib/safe-json-ld'
+import type { OpportunityListItem } from '@/types/opportunity'
 import type { Metadata } from 'next'
 
 // Cache this for a day instead of rendering it on every request. The daily
@@ -38,36 +35,89 @@ const websiteJsonLd = {
 
 export default async function HomePage() {
   const data = await getHomepageData()
+  const lastChecked =
+    data.lastChecked &&
+    new Date(data.lastChecked).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/New_York' })
+  const areas = FOCUS_AREAS.filter((area) => data.focusAreaCounts[area.slug])
 
   return (
-    <div className="relative">
+    <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteJsonLd) }}
       />
-      {/* Page-level gradient blobs for 3D depth throughout */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute top-[20%] -left-[10%] h-[700px] w-[700px] rounded-full bg-[oklch(0.88_0.06_145_/_0.15)] blur-[140px] will-change-transform animate-blob-drift" />
-        <div className="absolute top-[50%] -right-[10%] h-[600px] w-[600px] rounded-full bg-[oklch(0.90_0.05_160_/_0.12)] blur-[140px] will-change-transform animate-blob-drift animation-delay-200" />
-        <div className="absolute top-[75%] left-[20%] h-[500px] w-[500px] rounded-full bg-[oklch(0.86_0.04_130_/_0.10)] blur-[140px] will-change-transform animate-blob-drift animation-delay-400" />
+      <HeroSection opportunityCount={data.opportunityCount} lastChecked={lastChecked} />
+
+      <div className="page space-y-20 pt-16">
+        <GrantSection
+          title="Good places to start"
+          intro="Grants from foundations and companies. They usually take less work to apply for than federal ones."
+          grants={data.foundation}
+          href={`/search?funderTypes=${FUNDER_PRESETS[0].types.join(',')}`}
+          linkText={`See all ${data.foundationCount}`}
+        />
+
+        <section>
+          <h2 className="section-title">Browse by cause</h2>
+          <ul className="mt-6 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
+            {areas.map((area) => (
+              <li key={area.slug} className="border-b border-border">
+                <Link
+                  href={`/grants-for/${area.slug}`}
+                  prefetch={false}
+                  className="group flex items-baseline justify-between gap-4 py-3.5"
+                >
+                  <span className="text-[17px] font-medium underline-offset-4 group-hover:text-primary group-hover:underline">
+                    {area.name}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">{data.focusAreaCounts[area.slug]}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <GrantSection
+          title="Federal grants due soon"
+          grants={data.closingSoon}
+          href="/search?deadline=30days&sort=deadline_asc"
+          linkText="See everything due in 30 days"
+        />
+
+        <AlertSignup />
+
+        <GrantSection
+          title="New this week"
+          grants={data.recentlyAdded}
+          href="/search?newThisWeek=true&sort=newest"
+          linkText="See everything new"
+        />
       </div>
-      <div className="relative z-[1]">
-      <HeroSection opportunityCount={data.opportunityCount} />
-      <ClosingSoonSection opportunities={data.closingSoon} />
-      <AnimateOnScroll delay={50}>
-        <RecentlyAddedSection opportunities={data.recentlyAdded} />
-      </AnimateOnScroll>
-      <AnimateOnScroll delay={50}>
-        <FeaturedGrid opportunities={data.featured} />
-      </AnimateOnScroll>
-      <AnimateOnScroll>
-        <CategoryCards categories={FOCUS_AREAS} />
-      </AnimateOnScroll>
-      <AnimateOnScroll>
-        <EmailSignup />
-      </AnimateOnScroll>
-      <LastUpdated lastUpdated={data.lastUpdated} />
+    </>
+  )
+}
+
+interface GrantSectionProps {
+  title: string
+  intro?: string
+  grants: OpportunityListItem[]
+  href: string
+  linkText: string
+}
+
+function GrantSection({ title, intro, grants, href, linkText }: GrantSectionProps) {
+  if (grants.length === 0) return null
+
+  return (
+    <section>
+      <h2 className="section-title">{title}</h2>
+      {intro && <p className="mt-2 text-[17px] text-muted-foreground">{intro}</p>}
+      <div className="mt-6">
+        <GrantList grants={grants} />
       </div>
-    </div>
+      <Link href={href} prefetch={false} className="text-link mt-5 inline-block text-[15px]">
+        {linkText}
+      </Link>
+    </section>
   )
 }

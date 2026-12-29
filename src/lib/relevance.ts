@@ -22,3 +22,20 @@ export function isMedicalResearchGrant(grant: {
   if (MEDICAL_RESEARCH_AGENCIES.some((prefix) => grant.agencyCode?.startsWith(prefix))) return true
   return MEDICAL_RESEARCH_TITLE.test(grant.title)
 }
+
+/**
+ * Some Grants.gov entries aren't something a new applicant can apply for:
+ * requests for information, notices that an award is already decided, and
+ * renewals for existing grantees. They are closed so they never get listed.
+ */
+export function isNotAnApplication(listing: {
+  title: string
+  description?: string | null
+  deadlineNote?: string | null
+}): boolean {
+  return (
+    /\bRFI\b|\brequest for information\b|\bnotice of intent\b|\bexisting (award|grant) recipients\b|\bsole source\b/i.test(listing.title) ||
+    /^this is a (notice of intent|request for information)\b/i.test(listing.description ?? '') ||
+    /\bnot a request for applications\b|\bawarded to\b/i.test(listing.deadlineNote ?? '')
+  )
+}

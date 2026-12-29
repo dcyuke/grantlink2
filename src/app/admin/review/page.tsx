@@ -24,7 +24,7 @@ export default async function AdminReviewPage({ searchParams }: ReviewPageProps)
 
   if (!token || !adminSecret || token !== adminSecret) {
     return (
-      <div className="container mx-auto flex min-h-[60vh] items-center justify-center px-4">
+      <div className="page flex min-h-[60vh] items-center justify-center">
         <div className="text-center">
           <Shield className="mx-auto mb-4 h-12 w-12 text-muted-foreground/50" />
           <h1 className="mb-2 text-2xl font-bold text-foreground">Unauthorized</h1>
@@ -55,7 +55,7 @@ export default async function AdminReviewPage({ searchParams }: ReviewPageProps)
   if (error) {
     console.error('Error fetching pending submissions:', error)
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
+      <div className="page py-16 text-center">
         <p className="text-red-600">Error loading submissions. Please try again.</p>
       </div>
     )
@@ -64,7 +64,7 @@ export default async function AdminReviewPage({ searchParams }: ReviewPageProps)
   const submissions = pendingOpportunities ?? []
 
   return (
-    <div className="container mx-auto px-4 py-16">
+    <div className="page py-16">
       <div className="mx-auto max-w-4xl">
         <div className="mb-8">
           <h1 className="mb-2 text-3xl font-bold text-foreground">Review Submissions</h1>

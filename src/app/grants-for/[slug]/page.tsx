@@ -1,12 +1,10 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { PageTint } from '@/components/layout/page-tint'
-import { OpportunityCard } from '@/components/opportunity/opportunity-card'
-import { GrantAlertCTA } from '@/components/opportunity/grant-alert-cta'
+import { GrantList } from '@/components/opportunity/grant-list'
+import { AlertSignup } from '@/components/alert-signup'
 import { searchOpportunities } from '@/lib/data'
 import { FOCUS_AREAS } from '@/lib/constants'
 import { safeJsonLd } from '@/lib/safe-json-ld'
-import { ArrowRight } from 'lucide-react'
 import type { Metadata } from 'next'
 
 // Cache this for a day instead of rendering it on every request. The daily
@@ -70,71 +68,41 @@ export default async function GrantsForPage({ params }: PageProps) {
   }
 
   return (
-    <div className="relative container mx-auto px-4 py-6">
-      <PageTint color="oklch(0.75 0.12 160 / 0.20)" />
+    <div className="page pt-8 sm:pt-12">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
-      {/* Hero */}
-      <div className="mb-8 rounded-xl bg-primary/5 px-6 py-10 text-center">
-        <h1 className="mb-2 text-2xl font-bold text-foreground md:text-3xl">
-          Grants for {area.name}
-        </h1>
-        <p className="mx-auto max-w-lg text-sm text-muted-foreground">
-          Discover {totalCount.toLocaleString()} funding opportunit{totalCount === 1 ? 'y' : 'ies'} focused on{' '}
-          {area.name.toLowerCase()} from foundations, corporations, and government agencies.
-        </p>
+      <h1 className="section-title sm:text-5xl">Grants for {area.name}</h1>
+      <p className="mt-3 text-lg text-muted-foreground">
+        {totalCount.toLocaleString()} open {totalCount === 1 ? 'grant' : 'grants'}, checked every day.
+      </p>
+
+      {opportunities.length > 0 && (
+        <div className="mt-8">
+          <GrantList grants={opportunities} />
+        </div>
+      )}
+      {totalCount > opportunities.length && (
+        <Link href={`/search?focusAreas=${slug}`} prefetch={false} className="text-link mt-5 inline-block">
+          See all {totalCount.toLocaleString()}
+        </Link>
+      )}
+
+      <div className="mt-16">
+        <AlertSignup focusArea={slug} />
       </div>
 
-      {/* Results */}
-      {opportunities.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {opportunities.map((opp) => (
-            <OpportunityCard key={opp.id} opportunity={opp} />
+      <section className="mt-20">
+        <h2 className="section-title">Browse other causes</h2>
+        <ul className="mt-6 flex flex-wrap gap-x-7 gap-y-3 text-[17px]">
+          {FOCUS_AREAS.filter((other) => other.slug !== slug).map((other) => (
+            <li key={other.slug}>
+              <Link href={`/grants-for/${other.slug}`} prefetch={false} className="text-link">{other.name}</Link>
+            </li>
           ))}
-        </div>
-      ) : (
-        <div className="rounded-xl border border-dashed border-border py-12 text-center">
-          <p className="text-sm text-muted-foreground">
-            No open opportunities in this category right now.
-          </p>
-        </div>
-      )}
-
-      {totalCount > 12 && (
-        <div className="mt-6 text-center">
-          <Link
-            href={`/search?focusAreas=${slug}`}
-            prefetch={false}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80"
-          >
-            View all {totalCount.toLocaleString()} opportunities
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      )}
-
-      {/* Other focus areas */}
-      <section className="mt-12">
-        <h2 className="mb-4 text-lg font-semibold text-foreground">Explore Other Focus Areas</h2>
-        <div className="flex flex-wrap gap-2">
-          {FOCUS_AREAS.filter((a) => a.slug !== slug).map((a) => (
-            <Link
-              key={a.slug}
-              href={`/grants-for/${a.slug}`}
-              className="rounded-full border border-border/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
-            >
-              {a.name}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Alert CTA */}
-      <section className="mt-8">
-        <GrantAlertCTA focusAreaSlugs={[slug]} />
+        </ul>
       </section>
     </div>
   )
